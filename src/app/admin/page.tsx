@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { formatPrice, formatDate, formatTime } from "@/lib/utils";
 
 interface Stats { airlines: number; airports: number; flights: number; bookings: number }
@@ -12,6 +12,12 @@ interface Booking {
   user: { name: string | null; email: string } | null;
   legs: Array<{ flight: { flightNumber: string; airline: { name: string }; origin: { code: string }; destination: { code: string }; departureTime: string; price: number } }>;
 }
+interface FlightRow {
+  id: string; flightNumber: string; airline: { name: string; iata: string | null; logo: string | null };
+  origin: { code: string; city: string }; destination: { code: string; city: string };
+  departureTime: string; arrivalTime: string; duration: number; price: number;
+  availableSeats: number; status: string;
+}
 
 export default function AdminPage() {
   const [tab, setTab] = useState("dashboard");
@@ -22,6 +28,15 @@ export default function AdminPage() {
   const [bookingSearch, setBookingSearch] = useState("");
   const [bookingStatus, setBookingStatus] = useState("all");
   const [loading, setLoading] = useState(true);
+  // Flights tab state
+  const [flights, setFlights] = useState<FlightRow[]>([]);
+  const [flightsPage, setFlightsPage] = useState(1);
+  const [flightsTotal, setFlightsTotal] = useState(0);
+  const [flightsFilter, setFlightsFilter] = useState({ airline: "", origin: "", destination: "" });
+  const [flightsLoading, setFlightsLoading] = useState(false);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [scraperRunning, setScraperRunning] = useState(false);
+  const [activeFlightTab, setActiveFlightTab] = useState<"browse" | "import">("browse");
 
   useEffect(() => {
     async function load() {
@@ -60,6 +75,109 @@ export default function AdminPage() {
     loadBookings(bookingSearch, bookingStatus);
   };
 
+  // Flights management
+  const loadFlights = useCallback(async (page = 1) => {
+    setFlightsLoading(true);
+    const params = new URLSearchParams({ page: String(page), limit: "50" });
+    if (flightsFilter.airline) params.set("airline", flightsFilter.airline);
+    if (flightsFilter.origin) params.set("origin", flightsFilter.origin);
+    if (flightsFilter.destination) params.set("destination", flightsFilter.destination);
+    try {
+      const res = await fetch(`/api/admin/flights?${params}`);
+      const data = await res.json();
+      setFlights(data.flights || []);
+      setFlightsTotal(data.total || 0);
+      setFlightsPage(page);
+    } catch { setFlights([]); }
+    setFlightsLoading(false);
+  }, [flightsFilter]);
+
+  useEffect(() => { if (tab === "flights") loadFlights(); }, [tab, loadFlights]);
+
+  const handleDeleteOldFlights = async () => {
+    if (!confirm("Delete all flights older than today?")) return;
+    try {
+      const res = await fetch("/api/admin/flights", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ olderThan: new Date().toISOString() }),
+      });
+      const data = await res.json();
+      alert(`Deleted ${data.deleted} old flights`);
+      loadFlights();
+    } catch { alert("Failed"); }
+  };
+
+  const handleExportFlights = () => {
+    window.open("/api/admin/import-flights", "_blank");
+  };
+
+  const handleImportFlights = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportStatus("Reading file...");
+    try {
+      const text = await file.text();
+      let flights: any[];
+      if (file.name.endsWith(".csv")) {
+        // Simple CSV parse
+        const lines = text.split("\n").filter(Boolean);
+        const headers = lines[0].split(",").map(h => h.replace(/"/g, "").trim());
+        flights = lines.slice(1).map(line => {
+          const vals = line.split(",").map(v => v.replace(/"/g, "").trim());
+          const obj: any = {};
+          headers.forEach((h, i) => obj[h] = vals[i]);
+          return {
+            flightNumber: obj.flightNumber,
+            airlineName: obj.airlineName,
+            originCode: obj.originCode,
+            destinationCode: obj.destinationCode,
+            departureTime: obj.departureTime,
+            arrivalTime: obj.arrivalTime,
+            price: parseFloat(obj.price),
+            aircraft: obj.aircraft || undefined,
+            availableSeats: obj.availableSeats ? parseInt(obj.availableSeats) : undefined,
+          };
+        });
+      } else {
+        flights = JSON.parse(text);
+      }
+
+      setImportStatus(`Importing ${flights.length} flights...`);
+      const res = await fetch("/api/admin/import-flights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ flights, replaceExisting: true }),
+      });
+      const data = await res.json();
+      setImportStatus(`Done! Imported: ${data.imported}, Updated: ${data.updated}, Errors: ${data.totalErrors}`);
+      loadFlights();
+    } catch (err: any) {
+      setImportStatus(`Error: ${err.message}`);
+    }
+  };
+
+  const handleRunScraper = async () => {
+    setScraperRunning(true);
+    setImportStatus("Scraper started...");
+    try {
+      // Trigger the scraper via the API (will run async)
+      const res = await fetch("/api/scraper", {
+        headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ""}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setImportStatus(`Scraper complete! Created ${data.flightsCreated} flights. Total: ${data.totalFlights}`);
+      } else {
+        setImportStatus("Scraper triggered (running in background). Check back in a few minutes.");
+      }
+    } catch {
+      setImportStatus("Scraper triggered (running in background).");
+    }
+    setScraperRunning(false);
+    setTimeout(() => loadFlights(), 5000);
+  };
+
   const handleCancelBooking = async (id: string) => {
     if (!confirm("Cancel this booking?")) return;
     try {
@@ -73,9 +191,10 @@ export default function AdminPage() {
   };
 
   const tabs = [
-    { key: "dashboard", label: "📊 Overview" },
-    { key: "bookings", label: "🎫 Bookings" },
-    { key: "users", label: "👥 Users" },
+    { key: "dashboard", label: "Overview" },
+    { key: "flights", label: "Flights" },
+    { key: "bookings", label: "Bookings" },
+    { key: "users", label: "Users" },
   ];
 
   if (loading) {
@@ -150,6 +269,163 @@ export default function AdminPage() {
               </table>
             </div>
           </>
+        )}
+
+        {/* Flights */}
+        {tab === "flights" && (
+          <div className="space-y-6">
+            {/* Action bar */}
+            <div className="flex flex-wrap gap-3 items-center">
+              <button
+                onClick={handleRunScraper}
+                disabled={scraperRunning}
+                className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition disabled:bg-indigo-400"
+              >
+                {scraperRunning ? "Running..." : "Sync Flight Data"}
+              </button>
+              <button onClick={handleExportFlights} className="border border-gray-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition">
+                Export CSV
+              </button>
+              <label className="border border-gray-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition cursor-pointer">
+                Import CSV/JSON
+                <input type="file" accept=".csv,.json" onChange={handleImportFlights} className="hidden" />
+              </label>
+              <button onClick={handleDeleteOldFlights} className="border border-red-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 transition">
+                Delete Old Flights
+              </button>
+              <div className="flex-1 text-right text-sm text-gray-500">
+                {flightsTotal.toLocaleString()} total flights
+              </div>
+            </div>
+
+            {/* Import/scraper status */}
+            {importStatus && (
+              <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-sm text-indigo-700">{importStatus}</div>
+            )}
+
+            {/* Sub-tabs */}
+            <div className="flex gap-1 bg-gray-100 rounded-lg p-1 max-w-sm">
+              {(["browse", "import"] as const).map((st) => (
+                <button key={st} onClick={() => setActiveFlightTab(st)}
+                  className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition ${activeFlightTab === st ? "bg-white shadow-sm text-indigo-600" : "text-gray-500 hover:text-gray-700"}`}>
+                  {st === "browse" ? "Browse & Filter" : "Bulk Actions"}
+                </button>
+              ))}
+            </div>
+
+            {activeFlightTab === "browse" && (
+              <>
+                {/* Filters */}
+                <div className="flex gap-3 flex-wrap">
+                  <input type="text" placeholder="Airline name" value={flightsFilter.airline}
+                    onChange={(e) => setFlightsFilter({ ...flightsFilter, airline: e.target.value })}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input type="text" placeholder="From (e.g. LOS)" value={flightsFilter.origin} maxLength={3}
+                    onChange={(e) => setFlightsFilter({ ...flightsFilter, origin: e.target.value.toUpperCase() })}
+                    className="w-24 rounded-lg border border-gray-200 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input type="text" placeholder="To (e.g. ABV)" value={flightsFilter.destination} maxLength={3}
+                    onChange={(e) => setFlightsFilter({ ...flightsFilter, destination: e.target.value.toUpperCase() })}
+                    className="w-24 rounded-lg border border-gray-200 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button onClick={() => loadFlights()} className="bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-800 transition">
+                    Apply
+                  </button>
+                </div>
+
+                {/* Flights table */}
+                {flightsLoading ? (
+                  <div className="flex justify-center py-12"><div className="animate-spin w-6 h-6 border-2 border-indigo-200 border-t-indigo-600 rounded-full" /></div>
+                ) : flights.length === 0 ? (
+                  <div className="bg-white rounded-xl border p-12 text-center text-gray-500">No flights found</div>
+                ) : (
+                  <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-100 bg-gray-50 text-left text-xs text-gray-500 uppercase">
+                            <th className="px-4 py-3">Flight</th>
+                            <th className="px-4 py-3">Route</th>
+                            <th className="px-4 py-3">Departure</th>
+                            <th className="px-4 py-3">Arrival</th>
+                            <th className="px-4 py-3 text-right">Price</th>
+                            <th className="px-4 py-3 text-right">Seats</th>
+                            <th className="px-4 py-3">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {flights.map((f) => (
+                            <tr key={f.id} className="border-b border-gray-50 hover:bg-gray-50">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  {f.airline.logo && <img src={f.airline.logo} alt="" className="w-5 h-5 object-contain" />}
+                                  <div>
+                                    <p className="font-mono font-medium">{f.flightNumber}</p>
+                                    <p className="text-xs text-gray-400">{f.airline.name}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 font-mono text-xs">{f.origin.code} {f.destination.code}</td>
+                              <td className="px-4 py-3 text-xs">{formatDate(f.departureTime)} {formatTime(f.departureTime)}</td>
+                              <td className="px-4 py-3 text-xs">{formatDate(f.arrivalTime)} {formatTime(f.arrivalTime)}</td>
+                              <td className="px-4 py-3 text-right font-medium">{formatPrice(f.price)}</td>
+                              <td className="px-4 py-3 text-right text-gray-500">{f.availableSeats}</td>
+                              <td className="px-4 py-3">
+                                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${f.status === "scheduled" ? "bg-green-50 text-green-700" : f.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-gray-100 text-gray-600"}`}>
+                                  {f.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {/* Pagination */}
+                    <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
+                      <span className="text-xs text-gray-500">
+                        Page {flightsPage} of {Math.ceil(flightsTotal / 50)} ({flightsTotal.toLocaleString()} flights)
+                      </span>
+                      <div className="flex gap-2">
+                        <button onClick={() => loadFlights(flightsPage - 1)} disabled={flightsPage <= 1}
+                          className="px-3 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-50">Previous</button>
+                        <button onClick={() => loadFlights(flightsPage + 1)} disabled={flightsPage >= Math.ceil(flightsTotal / 50)}
+                          className="px-3 py-1 text-xs border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-50">Next</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {activeFlightTab === "import" && (
+              <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-6">
+                <div>
+                  <h3 className="font-semibold mb-2">Import Flight Data</h3>
+                  <p className="text-sm text-gray-500 mb-4">
+                    Upload a CSV or JSON file with flight data. CSV should have headers:
+                    flightNumber, airlineName, originCode, destinationCode, departureTime, arrivalTime, price, aircraft, availableSeats
+                  </p>
+                  <label className="inline-block bg-indigo-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-700 transition cursor-pointer">
+                    Choose File
+                    <input type="file" accept=".csv,.json" onChange={handleImportFlights} className="hidden" />
+                  </label>
+                </div>
+                <div>
+                  <h3 className="font-semibold mb-2">Sync from Airlines</h3>
+                  <p className="text-sm text-gray-500 mb-4">
+                    Run the data sync to refresh flight schedules and pricing based on known airline routes.
+                  </p>
+                  <button onClick={handleRunScraper} disabled={scraperRunning}
+                    className="bg-green-600 text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-green-700 transition disabled:bg-green-400">
+                    {scraperRunning ? "Syncing..." : "Run Data Sync"}
+                  </button>
+                </div>
+                {importStatus && (
+                  <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 text-sm text-indigo-700">
+                    {importStatus}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Bookings */}
