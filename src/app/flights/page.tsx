@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, useRef, useCallback } from "react";
 import { formatPrice, formatDuration, formatTime } from "@/lib/utils";
+import { RouteStatsPanel, ReliabilityBadge } from "@/components/FlightStats";
 
 interface Airline { id: string; name: string; iata: string | null; logo: string | null }
 interface Flight {
@@ -17,6 +18,21 @@ interface LegResult {
 }
 interface MultiLeg { from: string; to: string; date: string; }
 
+interface RouteStatEntry {
+  airlineId: string;
+  airlineName: string;
+  airlineLogo: string | null;
+  airlineIata: string | null;
+  stats: {
+    onTimePercentage: number | null;
+    avgDelayMinutes: number | null;
+    cancellationRate: number | null;
+    diversionRate: number | null;
+    reliabilityScore: number | null;
+    dataQuality?: string;
+  };
+}
+
 const AIRPORTS = [
   { code: "LOS", city: "Lagos" }, { code: "ABV", city: "Abuja" },
   { code: "KAN", city: "Kano" }, { code: "PHC", city: "Port Harcourt" },
@@ -30,6 +46,22 @@ const AIRPORTS = [
   { code: "WAR", city: "Warri" }, { code: "GMO", city: "Gombe" },
   { code: "BCU", city: "Bauchi" }, { code: "DKA", city: "Katsina" },
 ];
+
+function getReliabilityColor(pct: number | null): string {
+  if (pct === null) return "text-gray-400";
+  if (pct >= 75) return "text-green-600";
+  if (pct >= 60) return "text-yellow-600";
+  if (pct >= 45) return "text-orange-600";
+  return "text-red-600";
+}
+
+function getReliabilityBg(pct: number | null): string {
+  if (pct === null) return "bg-gray-100";
+  if (pct >= 75) return "bg-green-50";
+  if (pct >= 60) return "bg-yellow-50";
+  if (pct >= 45) return "bg-orange-50";
+  return "bg-red-50";
+}
 
 function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: boolean; onSelect: () => void }) {
   return (
@@ -65,9 +97,40 @@ function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: 
         <div className="text-right">
           <p className="text-xl font-bold text-indigo-600">{formatPrice(flight.price)}</p>
           <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>
+          {/* Reliability badge -- shown inline */}
+          <FlightCardStats airlineId={flight.airline.id} />
         </div>
       </div>
     </div>
+  );
+}
+
+// Small component to fetch & display per-airline stats badge on each card
+function FlightCardStats({ airlineId }: { airlineId: string }) {
+  const [pct, setPct] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/flights/stats?airlineId=${airlineId}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!cancelled && data?.stats?.onTimePercentage != null) {
+          setPct(data.stats.onTimePercentage);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [airlineId]);
+
+  if (pct === null) return null;
+
+  return (
+    <span className={`text-[10px] font-medium ${getReliabilityColor(pct)} flex items-center justify-end gap-0.5 mt-0.5`}>
+      <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+        pct >= 75 ? "bg-green-500" : pct >= 60 ? "bg-yellow-500" : pct >= 45 ? "bg-orange-500" : "bg-red-500"
+      }`} />
+      {pct}% on-time
+    </span>
   );
 }
 
@@ -100,6 +163,8 @@ function FlightsPageContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
+  const [routeStats, setRouteStats] = useState<RouteStatEntry[] | null>(null);
+  const [showStats, setShowStats] = useState(true);
   const fetchedRef = useRef(false);
 
   useEffect(() => { if (redirectTo) router.push(redirectTo); }, [redirectTo, router]);
@@ -127,6 +192,26 @@ function FlightsPageContent() {
     }
   }, []);
 
+  // Fetch route stats when from+to change (one-way/return only)
+  useEffect(() => {
+    if (tripType === "multistop" || !from || !to) {
+      setRouteStats(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/flights/stats?from=${from}&to=${to}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!cancelled && data?.stats?.length > 0) {
+          setRouteStats(data.stats);
+        } else {
+          setRouteStats(null);
+        }
+      })
+      .catch(() => { if (!cancelled) setRouteStats(null); });
+    return () => { cancelled = true; };
+  }, [from, to, tripType]);
+
   const doFetch = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -136,7 +221,6 @@ function FlightsPageContent() {
       const legs: LegResult[] = [];
 
       if (tripType === "multistop") {
-        // Fetch each leg separately
         for (let i = 0; i < multiLegs.length; i++) {
           const leg = multiLegs[i];
           if (!leg.from || !leg.to || !leg.date) continue;
@@ -234,6 +318,8 @@ function FlightsPageContent() {
   const hasSearchParams = from || to || depart || (tripType === "multistop" && multiLegs.some(l => l.from));
 
   if (error) return <div className="min-h-screen flex items-center justify-center"><p className="text-red-500">{error}</p></div>;
+
+  const showRouteStats = routeStats && routeStats.length > 0 && tripType !== "multistop" && showStats;
 
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
@@ -420,7 +506,42 @@ function FlightsPageContent() {
 
       {/* Results */}
       {!loading && legResults.length > 0 && (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+          {/* Route Reliability Stats Panel */}
+          {showRouteStats && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                  <svg className="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  Airline Reliability: {from} → {to}
+                </h3>
+                <button
+                  onClick={() => setShowStats(false)}
+                  className="text-[10px] text-gray-400 hover:text-gray-600 transition"
+                >
+                  Hide
+                </button>
+              </div>
+              <RouteStatsPanel from={from} to={to} stats={routeStats} />
+            </div>
+          )}
+
+          {/* Toggle back to stats if hidden */}
+          {!showStats && routeStats && routeStats.length > 0 && (
+            <button
+              onClick={() => setShowStats(true)}
+              className="flex items-center gap-1.5 text-xs text-indigo-600 hover:text-indigo-700 font-medium transition"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+              Show airline reliability stats
+            </button>
+          )}
+
           {legResults.map(leg => (
             <div key={leg.label} className="bg-white rounded-xl shadow-md overflow-hidden">
               <div className="bg-gray-50 px-5 py-3 border-b flex items-center justify-between">

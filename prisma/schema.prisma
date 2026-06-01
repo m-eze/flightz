@@ -27,6 +27,7 @@ model Airline {
   hub     String?
   country String   @default("Nigeria")
   flights Flight[]
+  stats   FlightStats[]
 }
 
 model Airport {
@@ -40,6 +41,8 @@ model Airport {
   arrivals   Flight[] @relation("ArrivalAirport")
   routesFrom Route[] @relation("OriginRoutes")
   routesTo   Route[] @relation("DestinationRoutes")
+  originStats       FlightStats[] @relation("OriginStats")
+  destinationStats  FlightStats[] @relation("DestinationStats")
 }
 
 model Route {
@@ -50,6 +53,7 @@ model Route {
   destination     Airport @relation("DestinationRoutes", fields: [destinationId], references: [id])
   distance        Int?
   flights         Flight[]
+  stats           FlightStats[]
   @@unique([originId, destinationId])
 }
 
@@ -79,6 +83,50 @@ model Flight {
   @@index([airlineId])
   @@index([departureTime])
   @@index([price])
+}
+
+model FlightStats {
+  id              String   @id @default(cuid())
+  airlineId       String
+  airline         Airline  @relation(fields: [airlineId], references: [id])
+  routeId         String?
+  route           Route?   @relation(fields: [routeId], references: [id])
+  originId        String?
+  origin          Airport? @relation("OriginStats", fields: [originId], references: [id])
+  destinationId   String?
+  destination     Airport? @relation("DestinationStats", fields: [destinationId], references: [id])
+
+  // Core reliability metrics
+  onTimePercentage  Float    @default(0)
+  avgDelayMinutes   Int      @default(0)
+  cancellationRate  Float    @default(0)
+  diversionRate     Float    @default(0)
+
+  // Raw counts
+  totalTracked      Int      @default(0)
+  totalDelayed      Int      @default(0)
+  totalCancelled    Int      @default(0)
+  totalDiverted     Int      @default(0)
+
+  // Delay breakdown
+  delayUnder30min   Int      @default(0)
+  delay30to60min    Int      @default(0)
+  delay60to120min   Int      @default(0)
+  delayOver120min   Int      @default(0)
+
+  // Star rating (1-5, 5 = most reliable)
+  reliabilityScore  Float    @default(0)
+
+  // Metadata
+  periodStart       DateTime @default(now())
+  periodEnd         DateTime @default(now())
+  dataQuality       String   @default("seeded") // seeded | live | mixed
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([airlineId, routeId])
+  @@index([airlineId])
+  @@index([routeId])
 }
 
 model Booking {
