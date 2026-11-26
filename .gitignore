@@ -44,3 +44,7 @@ next-env.d.ts
 # sensitive
 recovery-codes.txt
 .admin-credentials.json
+
+# one-off/superseded scripts (may contain secrets)
+scripts/archive/
+/~/

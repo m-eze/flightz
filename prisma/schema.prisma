@@ -16,6 +16,25 @@ model User {
   role         String    @default("user")
   createdAt    DateTime  @default(now())
   bookings     Booking[]
+  subscription Subscription?
+}
+
+model Subscription {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan            String   @default("free") // free | daily | weekly | monthly | yearly
+  status          String   @default("active") // active | cancelled | expired
+  autoRenew       Boolean  @default(true)
+  currentStart    DateTime @default(now())
+  currentEnd      DateTime
+  paymentRef      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([currentEnd])
 }
 
 model Airline {
