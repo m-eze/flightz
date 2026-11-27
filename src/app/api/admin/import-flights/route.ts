@@ -97,14 +97,16 @@ export async function POST(req: NextRequest) {
           (arrTime.getTime() - depTime.getTime()) / 60000
         );
 
-        // Upsert flight
-        const existing = await prisma.flight.findUnique({
-          where: { flightNumber: flight.flightNumber },
+        // Upsert flight: a flight is identified by number + departure time
+        // (the same flight number operates every day)
+        const existing = await prisma.flight.findFirst({
+          where: { flightNumber: flight.flightNumber, departureTime: depTime },
+          select: { id: true },
         });
 
         if (existing && replaceExisting) {
           await prisma.flight.update({
-            where: { flightNumber: flight.flightNumber },
+            where: { id: existing.id },
             data: {
               airlineId: airline.id,
               routeId: route.id,

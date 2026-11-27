@@ -87,7 +87,7 @@ model Route {
 
 model Flight {
   id              String    @id @default(cuid())
-  flightNumber    String    @unique
+  flightNumber    String    // not unique: the same flight number operates every day
   airlineId       String
   airline         Airline   @relation(fields: [airlineId], references: [id])
   routeId         String?
