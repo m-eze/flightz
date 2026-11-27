@@ -1,0 +1,43 @@
+// Provider-agnostic live flight search.
+// Each external supplier (Tiqwa, FlyRail, Tripgic, ...) implements FlightProvider
+// and maps its own response into LiveFlight. The route never knows supplier details.
+
+export interface SearchParams {
+  from: string; // IATA airport code, e.g. "LOS"
+  to: string; // e.g. "ABV"
+  depart: string; // YYYY-MM-DD (Lagos local date)
+  pax: number;
+}
+
+export interface LiveFlight {
+  id: string; // unique within its provider
+  flightNumber: string; // e.g. "P47120"
+  airline: { iata: string; name: string; logo: string | null };
+  origin: { code: string; name?: string; city?: string };
+  destination: { code: string; name?: string; city?: string };
+  departureTime: string; // ISO 8601
+  arrivalTime: string; // ISO 8601
+  duration: number; // minutes
+  price: number;
+  currency: string; // "NGN"
+  availableSeats: number | null;
+  aircraft: string | null;
+  source: string; // provider id
+  bookable: boolean; // true if the provider can book this offer
+}
+
+export interface FlightProvider {
+  id: string;
+  name: string;
+  /** True when the env vars this provider needs are present. */
+  isConfigured(): boolean;
+  search(params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
+}
+
+export interface ProviderOutcome {
+  provider: string;
+  ok: boolean;
+  count: number;
+  ms: number;
+  error?: string;
+}

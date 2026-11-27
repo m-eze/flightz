@@ -1,13 +1,9 @@
 // src/app/api/flights/search-live/route.ts
-// Live flight search via Amadeus API with DB fallback
+// Live flight search across configured suppliers (FLIGHT_PROVIDERS), falling back
+// to our own database. Supplier logic lives in src/lib/flight-providers/.
 
-import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
-import {
-  searchFlightOffers,
-  amadeusOfferToFlight,
-  parseDuration,
-} from "@/lib/amadeus";
+import { searchFlights } from "@/lib/flight-providers";
 
 export const dynamic = "force-dynamic";
 
@@ -17,84 +13,23 @@ export async function GET(req: NextRequest) {
     const from = searchParams.get("from")?.toUpperCase();
     const to = searchParams.get("to")?.toUpperCase();
     const depart = searchParams.get("depart");
-    const pax = parseInt(searchParams.get("pax") || "1");
+    const pax = Math.max(1, parseInt(searchParams.get("pax") || "1", 10) || 1);
 
-    if (!from || !to || !depart) {
+    if (!from || !to || !depart || !/^\d{4}-\d{2}-\d{2}$/.test(depart)) {
       return NextResponse.json(
-        { error: "Origin, destination, and departure date required" },
+        { error: "Origin, destination, and departure date (YYYY-MM-DD) required" },
         { status: 400 }
       );
     }
 
-    // Try Amadeus first if credentials are configured
-    const amadeusKey = process.env.AMADEUS_API_KEY;
-    const amadeusSecret = process.env.AMADEUS_API_SECRET;
+    const result = await searchFlights({ from, to, depart, pax });
 
-    if (amadeusKey && amadeusSecret) {
-      try {
-        const amadeusResult = await searchFlightOffers({
-          originLocationCode: from,
-          destinationLocationCode: to,
-          departureDate: depart,
-          adults: pax,
-          max: 25,
-          currencyCode: "NGN",
-        });
+    // Airlines present in the results (for the filter UI)
+    const airlines = [
+      ...new Map(result.flights.map((f) => [f.airline.iata, f.airline])).values(),
+    ].sort((a, b) => a.name.localeCompare(b.name));
 
-        if (amadeusResult.data && amadeusResult.data.length > 0) {
-          const carriers = amadeusResult.dictionaries?.carriers || {};
-          const flights = amadeusResult.data
-            .map((offer) => amadeusOfferToFlight(offer, carriers))
-            .filter(Boolean);
-
-          return NextResponse.json({
-            flights,
-            airlines: Object.entries(carriers).map(([code, name]) => ({
-              code,
-              name,
-            })),
-            total: flights.length,
-            source: "amadeus",
-          });
-        }
-      } catch (amadeusError) {
-        console.warn("Amadeus search failed, falling back to DB:", amadeusError);
-      }
-    }
-
-    // Fallback: search our seeded database
-    const departDate = new Date(depart);
-    const nextDay = new Date(departDate);
-    nextDay.setDate(nextDay.getDate() + 1);
-
-    const dbFlights = await prisma.flight.findMany({
-      where: {
-        origin: { code: from },
-        destination: { code: to },
-        departureTime: { gte: departDate, lt: nextDay },
-        availableSeats: { gte: pax },
-        status: "scheduled",
-      },
-      orderBy: { price: "asc" },
-      take: 50,
-      include: {
-        airline: { select: { id: true, name: true, iata: true, logo: true } },
-        origin: { select: { code: true, name: true, city: true } },
-        destination: { select: { code: true, name: true, city: true } },
-      },
-    });
-
-    const airlines = await prisma.airline.findMany({
-      select: { id: true, name: true, iata: true, logo: true },
-      orderBy: { name: "asc" },
-    });
-
-    return NextResponse.json({
-      flights: dbFlights,
-      airlines,
-      total: dbFlights.length,
-      source: "database",
-    });
+    return NextResponse.json({ ...result, airlines });
   } catch (error) {
     console.error("Search error:", error);
     return NextResponse.json({ error: "Search failed" }, { status: 500 });
