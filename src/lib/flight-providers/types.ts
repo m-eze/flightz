@@ -12,7 +12,7 @@ export interface SearchParams {
 export interface LiveFlight {
   id: string; // unique within its provider
   flightNumber: string; // e.g. "P47120"
-  airline: { iata: string; name: string; logo: string | null };
+  airline: { id?: string | null; iata: string; name: string; logo: string | null }; // id = our Airline.id when known
   origin: { code: string; name?: string; city?: string };
   destination: { code: string; name?: string; city?: string };
   departureTime: string; // ISO 8601

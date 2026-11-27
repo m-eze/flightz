@@ -15,8 +15,12 @@ export function formatDuration(minutes: number): string {
   return `${hours}h ${mins}m`;
 }
 
+// All NFlightz flights are in Nigeria: always show Lagos time (WAT), not the viewer's zone.
+export const NG_TZ = "Africa/Lagos";
+
 export function formatTime(date: Date | string): string {
   return new Date(date).toLocaleTimeString("en-NG", {
+    timeZone: NG_TZ,
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
@@ -25,6 +29,7 @@ export function formatTime(date: Date | string): string {
 
 export function formatDate(date: Date | string): string {
   return new Date(date).toLocaleDateString("en-NG", {
+    timeZone: NG_TZ,
     weekday: "short",
     month: "short",
     day: "numeric",

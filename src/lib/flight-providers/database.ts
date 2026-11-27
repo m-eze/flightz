@@ -23,7 +23,7 @@ export const databaseProvider: FlightProvider = {
       orderBy: { price: "asc" },
       take: 50,
       include: {
-        airline: { select: { name: true, iata: true, logo: true } },
+        airline: { select: { id: true, name: true, iata: true, logo: true } },
         origin: { select: { code: true, name: true, city: true } },
         destination: { select: { code: true, name: true, city: true } },
       },
@@ -32,7 +32,7 @@ export const databaseProvider: FlightProvider = {
     return rows.map((f) => ({
       id: f.id,
       flightNumber: f.flightNumber,
-      airline: { iata: f.airline.iata ?? f.flightNumber.slice(0, 2), name: f.airline.name, logo: f.airline.logo ?? null },
+      airline: { id: f.airline.id, iata: f.airline.iata ?? f.flightNumber.slice(0, 2), name: f.airline.name, logo: f.airline.logo ?? null },
       origin: f.origin,
       destination: f.destination,
       departureTime: f.departureTime.toISOString(),

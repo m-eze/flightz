@@ -45,8 +45,13 @@ const AIRLINES = [
   { iata: 'U5', rule: (o, d) => (o === 'ENU' || d === 'ENU' ? 1 : 0) },
 ];
 
+// Fare bands (NGN, one way, economy) calibrated on 45 real Google Flights fares across
+// 10 routes (via SerpApi, Nov 2026): p10-p90 = 83k-135k (<400 km), 120k-143k (400-800 km),
+// 117k-146k (800+ km). Real fares barely track distance. Ibom Air (~344k) excluded as an outlier.
+// Keep in sync with PRICE_BANDS in scripts/reprice-flights.mjs.
+const PRICE_BANDS = [[400, 85000, 135000], [800, 105000, 145000], [Infinity, 115000, 165000]];
 const price = (km) => {
-  const [a, b] = km < 400 ? [25000, 45000] : km < 800 ? [40000, 75000] : [60000, 120000];
+  const [, a, b] = PRICE_BANDS.find(([max]) => km < max);
   return Math.round(rnd(a, b) / 100) * 100;
 };
 const aircraft = (km) => km < 400 ? ['Bombardier Q400', 'CRJ-900', 'Embraer 190'][rnd(0, 2)]

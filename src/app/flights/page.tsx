@@ -5,12 +5,21 @@ import { Suspense, useEffect, useState, useRef, useCallback } from "react";
 import { formatPrice, formatDuration, formatTime } from "@/lib/utils";
 import { RouteStatsPanel, ReliabilityBadge } from "@/components/FlightStats";
 
-interface Airline { id: string; name: string; iata: string | null; logo: string | null }
+interface Airline { id?: string | null; name: string; iata: string | null; logo: string | null }
 interface Flight {
   id: string; flightNumber: string; airline: Airline;
-  origin: { code: string; city: string }; destination: { code: string; city: string };
+  origin: { code: string; city?: string }; destination: { code: string; city?: string };
   departureTime: string; arrivalTime: string; duration: number;
-  price: number; currency: string; availableSeats: number; aircraft: string | null;
+  price: number; currency: string; availableSeats: number | null; aircraft: string | null;
+  source?: string; bookable?: boolean; bookingUrl?: string | null;
+}
+
+// Live results (e.g. Google Flights) can't be booked on NFlightz: we link out instead.
+const isBookable = (f: Flight) => f.bookable !== false;
+
+async function searchLeg(params: Record<string, string>) {
+  const res = await fetch(`/api/flights/search-live?${new URLSearchParams(params)}`);
+  return res.json();
 }
 interface LegResult {
   label: string; from: string; to: string; date: string;
@@ -65,8 +74,8 @@ function getReliabilityBg(pct: number | null): string {
 
 function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: boolean; onSelect: () => void }) {
   return (
-    <div onClick={onSelect}
-      className={`bg-white rounded-xl border-2 p-4 hover:shadow-md transition cursor-pointer ${selected ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200" : "border-gray-200 hover:border-indigo-200"}`}
+    <div onClick={isBookable(flight) ? onSelect : undefined}
+      className={`bg-white rounded-xl border-2 p-4 hover:shadow-md transition ${isBookable(flight) ? "cursor-pointer" : ""} ${selected ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200" : "border-gray-200 hover:border-indigo-200"}`}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -96,9 +105,16 @@ function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: 
         </div>
         <div className="text-right">
           <p className="text-xl font-bold text-indigo-600">{formatPrice(flight.price)}</p>
-          <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>
+          {flight.availableSeats != null && <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>}
           {/* Reliability badge -- shown inline */}
-          <FlightCardStats airlineId={flight.airline.id} />
+          {flight.airline.id && <FlightCardStats airlineId={flight.airline.id} />}
+          {!isBookable(flight) && (
+            <a href={flight.bookingUrl || `https://www.google.com/travel/flights?q=${encodeURIComponent(`${flight.flightNumber} ${flight.origin.code} to ${flight.destination.code}`)}`}
+              target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+              className="inline-block mt-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">
+              Book on Google Flights ↗
+            </a>
+          )}
         </div>
       </div>
     </div>
@@ -224,37 +240,31 @@ function FlightsPageContent() {
         for (let i = 0; i < multiLegs.length; i++) {
           const leg = multiLegs[i];
           if (!leg.from || !leg.to || !leg.date) continue;
-          const q = new URLSearchParams({ from: leg.from, to: leg.to, depart: leg.date, sort: sortBy, airline: airlineFilter, pax: String(pax) });
-          const res = await fetch(`/api/flights/search?${q}`);
-          const data = await res.json();
+          const data = await searchLeg({ from: leg.from, to: leg.to, depart: leg.date, sort: sortBy, airline: airlineFilter, pax: String(pax) });
           legs.push({
             label: `Leg ${i + 1}`,
             from: leg.from, to: leg.to,
-            date: leg.date ? new Date(leg.date).toLocaleDateString("en-NG", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
+            date: leg.date ? new Date(leg.date).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
             flights: data.error ? [] : (data.flights || []),
             selected: null,
           });
         }
       } else {
         if (!from || !to || !depart) { setLoading(false); return; }
-        const outQ = new URLSearchParams({ from, to, depart, sort: sortBy, airline: airlineFilter, pax: String(pax) });
-        const outRes = await fetch(`/api/flights/search?${outQ}`);
-        const outData = await outRes.json();
+        const outData = await searchLeg({ from, to, depart, sort: sortBy, airline: airlineFilter, pax: String(pax) });
         if (outData.error) { setError(outData.error); setLoading(false); return; }
 
         legs.push({
           label: "Outbound", from, to,
-          date: depart ? new Date(depart).toLocaleDateString("en-NG", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
+          date: depart ? new Date(depart).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
           flights: outData.flights || [], selected: null,
         });
 
         if (tripType === "return" && returnDate) {
-          const retQ = new URLSearchParams({ from: to, to: from, depart: returnDate, sort: sortBy, airline: airlineFilter, pax: String(pax) });
-          const retRes = await fetch(`/api/flights/search?${retQ}`);
-          const retData = await retRes.json();
+          const retData = await searchLeg({ from: to, to: from, depart: returnDate, sort: sortBy, airline: airlineFilter, pax: String(pax) });
           legs.push({
             label: "Return", from: to, to: from,
-            date: returnDate ? new Date(returnDate).toLocaleDateString("en-NG", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
+            date: returnDate ? new Date(returnDate).toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "",
             flights: retData.error ? [] : (retData.flights || []), selected: null,
           });
         }
@@ -292,6 +302,8 @@ function FlightsPageContent() {
   };
 
   const handleSelectFlight = (legLabel: string, flightId: string) => {
+    const f = legResults.find(l => l.label === legLabel)?.flights.find(x => x.id === flightId);
+    if (f && !isBookable(f)) return; // live-only flights are booked on Google Flights
     setLegResults(prev => prev.map(l => l.label === legLabel ? { ...l, selected: l.selected === flightId ? null : flightId } : l));
   };
 
@@ -312,7 +324,7 @@ function FlightsPageContent() {
   };
 
   const allAirlines = legResults.length > 0
-    ? Array.from(new Map(legResults.flatMap(l => l.flights).filter(f => f.airline).map(f => [f.airline.id, f.airline] as const)).values())
+    ? Array.from(new Map(legResults.flatMap(l => l.flights).filter(f => f.airline?.id).map(f => [f.airline.id as string, f.airline] as const)).values())
     : [];
 
   const hasSearchParams = from || to || depart || (tripType === "multistop" && multiLegs.some(l => l.from));
@@ -478,7 +490,7 @@ function FlightsPageContent() {
                   <select value={airlineFilter} onChange={e => setAirlineFilter(e.target.value)}
                     className="w-full px-2 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <option value="">All Airlines</option>
-                    {allAirlines.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    {allAirlines.map(a => <option key={a.id!} value={a.id!}>{a.name}</option>)}
                   </select>
                 </div>
                 {tripType === "return" && (
@@ -547,7 +559,8 @@ function FlightsPageContent() {
               <div className="bg-gray-50 px-5 py-3 border-b flex items-center justify-between">
                 <div>
                   <h2 className="font-semibold">{leg.label}</h2>
-                  <p className="text-xs text-gray-500">{leg.date} · {leg.flights.length} flight{leg.flights.length !== 1 ? "s" : ""}</p>
+                  <p className="text-xs text-gray-500">{leg.date} · {leg.flights.length} flight{leg.flights.length !== 1 ? "s" : ""}
+                    {leg.flights.some(f => !isBookable(f)) && <span className="ml-1 text-gray-400">· live fares from Google Flights</span>}</p>
                 </div>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
                   leg.label === "Outbound" ? "bg-indigo-100 text-indigo-700" :
