@@ -5,6 +5,8 @@
 // anything, we fall back to our own database so search never comes back empty.
 import { databaseProvider } from "./database";
 import { mockProvider } from "./mock";
+import { serpapiProvider } from "./serpapi";
+import { prisma } from "@/lib/prisma";
 import type { FlightProvider, LiveFlight, ProviderOutcome, SearchParams } from "./types";
 
 export type { LiveFlight, SearchParams, ProviderOutcome } from "./types";
@@ -12,7 +14,36 @@ export type { LiveFlight, SearchParams, ProviderOutcome } from "./types";
 // Register real suppliers here as their adapters are written (e.g. tiqwaProvider).
 const REGISTRY: Record<string, FlightProvider> = {
   mock: mockProvider,
+  serpapi: serpapiProvider,
 };
+
+// Live answers are cached in Postgres per provider/route/day to protect paid quotas
+// (SerpApi free tier = 250 searches/month). Results do not depend on pax.
+const CACHE_MIN = Number(process.env.LIVE_SEARCH_CACHE_MINUTES || 360);
+
+async function cacheGet(key: string): Promise<LiveFlight[] | null> {
+  try {
+    const row = await prisma.liveSearchCache.findUnique({ where: { key } });
+    return row && row.expiresAt > new Date() ? (row.payload as unknown as LiveFlight[]) : null;
+  } catch (e) {
+    console.warn("[flight-providers] cache read failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+async function cachePut(key: string, flights: LiveFlight[]) {
+  const expiresAt = new Date(Date.now() + CACHE_MIN * 60_000);
+  const payload = flights as unknown as object;
+  try {
+    await prisma.liveSearchCache.upsert({
+      where: { key },
+      create: { key, payload, expiresAt },
+      update: { payload, expiresAt },
+    });
+  } catch (e) {
+    console.warn("[flight-providers] cache write failed", e instanceof Error ? e.message : e);
+  }
+}
 
 const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 8000);
 
@@ -62,9 +93,21 @@ export function dedupe(flights: LiveFlight[]): LiveFlight[] {
   return [...best.values()].sort((a, b) => a.price - b.price);
 }
 
+async function runCached(p: FlightProvider, params: SearchParams) {
+  const key = `${p.id}:${params.from}-${params.to}:${params.depart}`;
+  const hit = await cacheGet(key);
+  if (hit) {
+    const flights = hit.filter((f) => f.availableSeats == null || f.availableSeats >= params.pax);
+    return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: 0, cached: true } };
+  }
+  const r = await runProvider(p, params);
+  if (r.outcome.ok) await cachePut(key, r.flights); // cache empty answers too: they cost a search
+  return r;
+}
+
 export async function searchFlights(params: SearchParams) {
   const providers = enabledProviders();
-  const results = await Promise.all(providers.map((p) => runProvider(p, params)));
+  const results = await Promise.all(providers.map((p) => (p.id === "mock" ? runProvider(p, params) : runCached(p, params))));
   const outcomes = results.map((r) => r.outcome);
   let flights = dedupe(results.flatMap((r) => r.flights));
   let source = flights.length ? "live" : "database";

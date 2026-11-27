@@ -24,6 +24,7 @@ export interface LiveFlight {
   aircraft: string | null;
   source: string; // provider id
   bookable: boolean; // true if the provider can book this offer
+  bookingUrl?: string | null; // where to book when we can't (e.g. Google Flights)
 }
 
 export interface FlightProvider {
@@ -40,4 +41,5 @@ export interface ProviderOutcome {
   count: number;
   ms: number;
   error?: string;
+  cached?: boolean;
 }

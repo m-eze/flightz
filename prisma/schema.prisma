@@ -37,6 +37,15 @@ model Subscription {
   @@index([currentEnd])
 }
 
+model LiveSearchCache {
+  key       String   @id // "<provider>:<FROM>-<TO>:<YYYY-MM-DD>"
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model Airline {
   id      String   @id @default(cuid())
   name    String   @unique
