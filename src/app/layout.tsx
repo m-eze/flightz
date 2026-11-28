@@ -4,8 +4,8 @@ import Navbar from "@/components/Navbar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NFlightz — Book Flights in Nigeria",
-  description: "Search, compare and book flights across Nigeria. The smartest way to fly domestic.",
+  title: "NFlightz — Nigerian domestic flights in one search",
+  description: "Compare live fares, departure times and on-time records across Nigerian airlines, then book the flight that suits you.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
