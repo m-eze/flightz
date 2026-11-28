@@ -130,7 +130,11 @@ export async function searchFlights(params: SearchParams) {
   if (!flights.length) {
     flights = db.flights;
   } else {
-    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()));
+    // Same flight number on the searched date = same flight, even if our timetable's
+    // time is off (e.g. Ibom's Friday times); the live copy wins.
+    const norm = (n: string) => n.replace(/\s+/g, "").toUpperCase();
+    const liveNums = new Set(flights.map((f) => norm(f.flightNumber)));
+    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) && !liveNums.has(norm(f.flightNumber)));
     flights = dedupe([...flights, ...real]);
   }
 
