@@ -50,7 +50,7 @@ const AIRPORTS = [
   { code: "QOW", city: "Owerri" }, { code: "ILR", city: "Ilorin" },
   { code: "IBA", city: "Ibadan" }, { code: "JOS", city: "Jos" },
   { code: "KAD", city: "Kaduna" }, { code: "AKR", city: "Akure" },
-  { code: "ABB", city: "Asaba" }, { code: "MDG", city: "Maiduguri" },
+  { code: "ABB", city: "Asaba" }, { code: "MIU", city: "Maiduguri" },
   { code: "SKO", city: "Sokoto" }, { code: "YOL", city: "Yola" },
   { code: "QRW", city: "Warri" }, { code: "GMO", city: "Gombe" },
   { code: "BCU", city: "Bauchi" }, { code: "DKA", city: "Katsina" },

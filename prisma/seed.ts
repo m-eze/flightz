@@ -34,7 +34,7 @@ setTimeout(async () => {
       { code: "KAD", name: "Kaduna Airport", city: "Kaduna", state: "Kaduna", lat: 10.6960, lng: 7.3201 },
       { code: "AKR", name: "Akure Airport", city: "Akure", state: "Ondo", lat: 7.2467, lng: 5.3010 },
       { code: "ABB", name: "Asaba International Airport", city: "Asaba", state: "Delta", lat: 6.2042, lng: 6.6654 },
-      { code: "MDG", name: "Maiduguri International Airport", city: "Maiduguri", state: "Borno", lat: 11.8553, lng: 13.0810 },
+      { code: "MIU", name: "Maiduguri International Airport", city: "Maiduguri", state: "Borno", lat: 11.8553, lng: 13.0810 },
       { code: "SKO", name: "Sadiq Abubakar III International Airport", city: "Sokoto", state: "Sokoto", lat: 12.9164, lng: 5.2076 },
       { code: "YOL", name: "Yola Airport", city: "Yola", state: "Adamawa", lat: 9.2576, lng: 12.4304 },
       { code: "QRW", name: "Osubi Airstrip", city: "Warri", state: "Delta", lat: 5.5169, lng: 5.7352 },

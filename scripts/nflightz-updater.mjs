@@ -35,6 +35,8 @@ const dates = [...Array(DAYS)].map((_, i) => new Date(Date.parse(today) + i * 86
 const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
+// Airline|ORIGIN-DEST combos the airline doesn't fly (route audit) — never generated.
+const BLOCKED = new Set(JSON.parse(readFileSync(new URL('./data/route-blocklist.json', import.meta.url), 'utf8')).routes);
 // rule(o, d) -> flights/day on route o->d (0 = not flown)
 const AIRLINES = [
   { iata: 'P4', rule: (o, d) => (hash(o + d) % 100 < 30 ? 2 : 0) },            // 30% of all routes (stable subset)
@@ -89,7 +91,7 @@ for (const al of AIRLINES) {
   const airlineId = airlines[al.iata];
   if (!airlineId) { console.warn('Missing airline', al.iata); continue; }
   for (const r of routes) {
-    const target = al.rule(r.o, r.d);
+    const target = BLOCKED.has(`${al.iata}|${r.o}-${r.d}`) ? 0 : al.rule(r.o, r.d);
     if (!target) continue;
     routeCount[al.iata]++;
     const km = r.distance ?? 500;

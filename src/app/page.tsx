@@ -9,7 +9,7 @@ const airportNames: Record<string, string> = {
   CBQ: "Calabar (CBQ)", BNI: "Benin City (BNI)", QOW: "Owerri (QOW)",
   ILR: "Ilorin (ILR)", IBA: "Ibadan (IBA)", JOS: "Jos (JOS)",
   KAD: "Kaduna (KAD)", AKR: "Akure (AKR)", ABB: "Asaba (ABB)",
-  MDG: "Maiduguri (MDG)", SKO: "Sokoto (SKO)", YOL: "Yola (YOL)",
+  MIU: "Maiduguri (MIU)", SKO: "Sokoto (SKO)", YOL: "Yola (YOL)",
   QRW: "Warri (QRW)", GMO: "Gombe (GMO)", BCU: "Bauchi (BCU)", DKA: "Katsina (DKA)",
 };
 
