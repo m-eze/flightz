@@ -6,6 +6,7 @@
 import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
 import { randomUUID } from 'node:crypto';
 import { syncEnuguAir } from './enugu-air-importer.mjs';
+import { syncIbomAir } from './ibom-air-timetable.mjs';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +39,7 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const AIRLINES = [
   { iata: 'P4', rule: (o, d) => (hash(o + d) % 100 < 30 ? 2 : 0) },            // 30% of all routes (stable subset)
   { iata: 'VM', rule: (o, d) => (o === 'KAN' && ['ABV','LOS','PHC','YOL','MIU','DKA','BCU'].includes(d) ? 2 : 0) },
-  { iata: 'QI', rule: (o, d) => (o === 'QUO' && ['ABV','LOS'].includes(d) ? 3 : 0) },
+  // QI (Ibom Air) comes from scripts/ibom-air-timetable.mjs (real timetable), not generated here
   { iata: 'N2', rule: (o) => (o === 'ABV' || o === 'LOS' ? 1 : 0) },
   { iata: 'W3', rule: (o, d) => (o === 'LOS' || d === 'LOS' ? 1 : 0) },
   { iata: 'VK', rule: (o, d) => (o === 'LOS' || d === 'LOS' ? 1 : 0) },
@@ -131,6 +132,14 @@ try {
   enuguAir = { error: e instanceof Error ? e.message : String(e) };
 }
 
+let ibomAir;
+try {
+  ibomAir = await syncIbomAir({ sql, dry: DRY, today });
+  delete ibomAir.routesServed;
+} catch (e) {
+  ibomAir = { error: e instanceof Error ? e.message : String(e) };
+}
+
 const after = DRY ? [] : await q(`select a.iata, count(f.id)::int n from "Airline" a left join "Flight" f on f."airlineId"=a.id where a.iata = any($1) group by 1`, [AIRLINES.map(a => a.iata)]);
 console.log(JSON.stringify({ dry: DRY, today, window: [dates[0], dates.at(-1)], deletedPast: deleted, legacyDeleted, created: rows.length,
-  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir }, null, 1));
+  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir, ibomAir }, null, 1));

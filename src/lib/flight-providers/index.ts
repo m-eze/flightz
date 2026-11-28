@@ -49,7 +49,7 @@ const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 8000);
 
 // Airlines whose DB flights come from the airline's real published timetable
 // (scripts/enugu-air-importer.mjs), so they're shown alongside live results.
-const TIMETABLE_AIRLINES = new Set(["EE"]);
+const TIMETABLE_AIRLINES = new Set(["EE", "QI"]);
 
 export function enabledProviders(): FlightProvider[] {
   const ids = (process.env.FLIGHT_PROVIDERS || "")
@@ -92,7 +92,10 @@ export function dedupe(flights: LiveFlight[]): LiveFlight[] {
   for (const f of flights) {
     const key = `${f.flightNumber.replace(/\s+/g, "").toUpperCase()}|${f.departureTime.slice(0, 16)}`;
     const cur = best.get(key);
-    if (!cur || f.price < cur.price) best.set(key, f);
+    // A real live fare always beats our own estimate for the same flight;
+    // between two of the same kind, the cheaper wins.
+    const live = (x: LiveFlight) => x.source !== "database";
+    if (!cur || (live(f) && !live(cur)) || (live(f) === live(cur) && f.price < cur.price)) best.set(key, f);
   }
   return [...best.values()].sort((a, b) => a.price - b.price);
 }
