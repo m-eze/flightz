@@ -37,7 +37,7 @@ setTimeout(async () => {
       { code: "MDG", name: "Maiduguri International Airport", city: "Maiduguri", state: "Borno", lat: 11.8553, lng: 13.0810 },
       { code: "SKO", name: "Sadiq Abubakar III International Airport", city: "Sokoto", state: "Sokoto", lat: 12.9164, lng: 5.2076 },
       { code: "YOL", name: "Yola Airport", city: "Yola", state: "Adamawa", lat: 9.2576, lng: 12.4304 },
-      { code: "WAR", name: "Osubi Airstrip", city: "Warri", state: "Delta", lat: 5.5169, lng: 5.7352 },
+      { code: "QRW", name: "Osubi Airstrip", city: "Warri", state: "Delta", lat: 5.5169, lng: 5.7352 },
       { code: "GMO", name: "Gombe Lawanti International Airport", city: "Gombe", state: "Gombe", lat: 10.2990, lng: 10.8964 },
       { code: "BCU", name: "Bauchi State Airport", city: "Bauchi", state: "Bauchi", lat: 10.3007, lng: 9.8237 },
       { code: "DKA", name: "Katsina Airport", city: "Katsina", state: "Katsina", lat: 12.9855, lng: 7.6179 },
@@ -84,7 +84,7 @@ setTimeout(async () => {
       { name: "Allied Air", iata: "LP", icao: "AJK", logo: "/airlines/allied-air.png", hub: "LOS" },
       { name: "K-Impex Airline", iata: "KX", icao: "KXP", logo: "/airlines/kimpex-logo.jpg", hub: "ABV" },
       { name: "Dornier Aviation Nigeria", iata: "DH", icao: "DAV", logo: "/airlines/dornier_aviation-logo.png", hub: "LOS" },
-      { name: "Enugu Air", iata: "E4", icao: "ENU", logo: "/airlines/enugu-air.svg", hub: "ENU" },
+      { name: "Enugu Air", iata: "EE", icao: "ENU", logo: "/airlines/enugu-air.svg", hub: "ENU" },
     ];
 
     const airlineMap = new Map<string, typeof airlines[number] & { id: string }>();

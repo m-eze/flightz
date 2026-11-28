@@ -52,7 +52,7 @@ const AIRPORTS = [
   { code: "KAD", city: "Kaduna" }, { code: "AKR", city: "Akure" },
   { code: "ABB", city: "Asaba" }, { code: "MDG", city: "Maiduguri" },
   { code: "SKO", city: "Sokoto" }, { code: "YOL", city: "Yola" },
-  { code: "WAR", city: "Warri" }, { code: "GMO", city: "Gombe" },
+  { code: "QRW", city: "Warri" }, { code: "GMO", city: "Gombe" },
   { code: "BCU", city: "Bauchi" }, { code: "DKA", city: "Katsina" },
 ];
 
@@ -105,6 +105,7 @@ function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: 
         </div>
         <div className="text-right">
           <p className="text-xl font-bold text-indigo-600">{formatPrice(flight.price)}</p>
+          {flight.source === "database" && <p className="text-[10px] text-amber-600" title="Estimated from typical fares on this route; final price confirmed at booking">est. fare</p>}
           {flight.availableSeats != null && <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>}
           {/* Reliability badge -- shown inline */}
           {flight.airline.id && <FlightCardStats airlineId={flight.airline.id} />}

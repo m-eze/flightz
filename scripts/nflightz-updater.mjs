@@ -5,6 +5,7 @@
 // Usage: node scripts/nflightz-updater.mjs [--dry-run]
 import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
 import { randomUUID } from 'node:crypto';
+import { syncEnuguAir } from './enugu-air-importer.mjs';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -120,6 +121,16 @@ if (!DRY) {
   }
 }
 
+// Enugu Air (EE): real timetable from its public Videcom schedule report (not on Google Flights).
+// Failures here must not break the main update.
+let enuguAir;
+try {
+  enuguAir = await syncEnuguAir({ sql, dry: DRY, today });
+  delete enuguAir.routesServed;
+} catch (e) {
+  enuguAir = { error: e instanceof Error ? e.message : String(e) };
+}
+
 const after = DRY ? [] : await q(`select a.iata, count(f.id)::int n from "Airline" a left join "Flight" f on f."airlineId"=a.id where a.iata = any($1) group by 1`, [AIRLINES.map(a => a.iata)]);
 console.log(JSON.stringify({ dry: DRY, today, window: [dates[0], dates.at(-1)], deletedPast: deleted, legacyDeleted, created: rows.length,
-  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])) }, null, 1));
+  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir }, null, 1));

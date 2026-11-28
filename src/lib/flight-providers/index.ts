@@ -47,6 +47,10 @@ async function cachePut(key: string, flights: LiveFlight[]) {
 
 const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 8000);
 
+// Airlines whose DB flights come from the airline's real published timetable
+// (scripts/enugu-air-importer.mjs), so they're shown alongside live results.
+const TIMETABLE_AIRLINES = new Set(["EE"]);
+
 export function enabledProviders(): FlightProvider[] {
   const ids = (process.env.FLIGHT_PROVIDERS || "")
     .split(",")
@@ -107,16 +111,24 @@ async function runCached(p: FlightProvider, params: SearchParams) {
 
 export async function searchFlights(params: SearchParams) {
   const providers = enabledProviders();
+  // Start the DB query in parallel with the live suppliers.
+  const dbPromise = runProvider(databaseProvider, params, 25_000);
   const results = await Promise.all(providers.map((p) => (p.id === "mock" ? runProvider(p, params) : runCached(p, params))));
   const outcomes = results.map((r) => r.outcome);
   let flights = dedupe(results.flatMap((r) => r.flights));
-  let source = flights.length ? "live" : "database";
+  const source = flights.length ? "live" : "database";
 
+  // Our own DB is the safety net (generous timeout for Neon cold starts). When live
+  // results exist, we still add DB flights from airlines whose DB data comes from a
+  // real timetable (e.g. Enugu Air, absent from Google Flights); other airlines' DB
+  // rows are synthetic and must not be mixed with real fares.
+  const db = await dbPromise;
+  outcomes.push(db.outcome);
   if (!flights.length) {
-    // Our own DB is the safety net: give it a generous timeout (cold starts on Neon).
-    const db = await runProvider(databaseProvider, params, 25_000);
-    outcomes.push(db.outcome);
     flights = db.flights;
+  } else {
+    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()));
+    flights = dedupe([...flights, ...real]);
   }
 
   return { flights, total: flights.length, source, providers: outcomes };

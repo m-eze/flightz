@@ -10,7 +10,7 @@ const airportNames: Record<string, string> = {
   ILR: "Ilorin (ILR)", IBA: "Ibadan (IBA)", JOS: "Jos (JOS)",
   KAD: "Kaduna (KAD)", AKR: "Akure (AKR)", ABB: "Asaba (ABB)",
   MDG: "Maiduguri (MDG)", SKO: "Sokoto (SKO)", YOL: "Yola (YOL)",
-  WAR: "Warri (WAR)", GMO: "Gombe (GMO)", BCU: "Bauchi (BCU)", DKA: "Katsina (DKA)",
+  QRW: "Warri (QRW)", GMO: "Gombe (GMO)", BCU: "Bauchi (BCU)", DKA: "Katsina (DKA)",
 };
 
 type TripType = "oneway" | "return" | "multistop";
