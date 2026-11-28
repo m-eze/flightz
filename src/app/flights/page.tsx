@@ -77,46 +77,52 @@ function FlightCard({ flight, selected, onSelect }: { flight: Flight; selected: 
     <div onClick={isBookable(flight) ? onSelect : undefined}
       className={`bg-white rounded-xl border-2 p-4 hover:shadow-md transition ${isBookable(flight) ? "cursor-pointer" : ""} ${selected ? "border-indigo-500 bg-indigo-50/40 ring-2 ring-indigo-200" : "border-gray-200 hover:border-indigo-200"}`}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="text-center min-w-[60px]">
-            <p className="text-lg font-bold">{formatTime(flight.departureTime)}</p>
-            <p className="text-[10px] text-gray-500">{flight.origin.code}</p>
-          </div>
-          <div className="text-center min-w-[60px]">
-            <p className="text-[10px] text-gray-400">{formatDuration(flight.duration)}</p>
-            <div className="flex items-center gap-0.5 my-0.5">
-              <div className="w-6 h-px bg-gray-300" />
-              <svg className="w-2 h-2 text-indigo-400" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" /></svg>
-              <div className="w-6 h-px bg-gray-300" />
-            </div>
-          </div>
-          <div className="text-center min-w-[60px]">
-            <p className="text-lg font-bold">{formatTime(flight.arrivalTime)}</p>
-            <p className="text-[10px] text-gray-500">{flight.destination.code}</p>
-          </div>
-          <div className="flex items-center gap-2 ml-1">
-            {flight.airline.logo && <img src={flight.airline.logo} alt="" className="w-6 h-6 object-contain" />}
-            <div>
-              <p className="font-medium text-sm leading-tight">{flight.airline.name}</p>
+      {/* Phones: airline + price on top, times below. sm+: one row. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex items-start justify-between gap-3 sm:order-2 sm:contents">
+          <div className="flex items-center gap-2 min-w-0 sm:order-2 sm:flex-1">
+            {flight.airline.logo && <img src={flight.airline.logo} alt="" className="w-6 h-6 object-contain shrink-0" />}
+            <div className="min-w-0">
+              <p className="font-medium text-sm leading-tight truncate">{flight.airline.name}</p>
               <p className="text-[10px] text-gray-400">{flight.flightNumber}</p>
             </div>
           </div>
+          <div className="text-right shrink-0 sm:order-3">
+            <p className="text-lg sm:text-xl font-bold text-indigo-600 whitespace-nowrap">{formatPrice(flight.price)}</p>
+            {flight.source === "database" && <p className="text-[10px] text-amber-600" title="Estimated from typical fares on this route; final price confirmed at booking">est. fare</p>}
+          </div>
         </div>
-        <div className="text-right">
-          <p className="text-xl font-bold text-indigo-600">{formatPrice(flight.price)}</p>
-          {flight.source === "database" && <p className="text-[10px] text-amber-600" title="Estimated from typical fares on this route; final price confirmed at booking">est. fare</p>}
-          {flight.availableSeats != null && <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>}
-          {/* Reliability badge -- shown inline */}
+        <div className="flex items-center justify-between gap-3 sm:order-1 sm:justify-start sm:gap-4">
+          <div className="text-center">
+            <p className="text-base sm:text-lg font-bold whitespace-nowrap">{formatTime(flight.departureTime)}</p>
+            <p className="text-[10px] text-gray-500">{flight.origin.code}</p>
+          </div>
+          <div className="text-center flex-1 sm:flex-none sm:min-w-[60px]">
+            <p className="text-[10px] text-gray-400">{formatDuration(flight.duration)}</p>
+            <div className="flex items-center gap-0.5 my-0.5">
+              <div className="flex-1 sm:flex-none sm:w-6 h-px bg-gray-300" />
+              <svg className="w-2 h-2 text-indigo-400 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" /></svg>
+              <div className="flex-1 sm:flex-none sm:w-6 h-px bg-gray-300" />
+            </div>
+          </div>
+          <div className="text-center">
+            <p className="text-base sm:text-lg font-bold whitespace-nowrap">{formatTime(flight.arrivalTime)}</p>
+            <p className="text-[10px] text-gray-500">{flight.destination.code}</p>
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex items-center gap-3">
           {flight.airline.id && <FlightCardStats airlineId={flight.airline.id} />}
-          {!isBookable(flight) && (
-            <a href={flight.bookingUrl || `https://www.google.com/travel/flights?q=${encodeURIComponent(`${flight.flightNumber} ${flight.origin.code} to ${flight.destination.code}`)}`}
-              target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
-              className="inline-block mt-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">
-              Book on Google Flights ↗
-            </a>
-          )}
+          {flight.availableSeats != null && <p className="text-[10px] text-gray-400">{flight.availableSeats} seats</p>}
         </div>
+        {!isBookable(flight) && (
+          <a href={flight.bookingUrl || `https://www.google.com/travel/flights?q=${encodeURIComponent(`${flight.flightNumber} ${flight.origin.code} to ${flight.destination.code}`)}`}
+            target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+            className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 whitespace-nowrap">
+            Book on Google Flights ↗
+          </a>
+        )}
       </div>
     </div>
   );
@@ -337,7 +343,7 @@ function FlightsPageContent() {
   return (
     <main className="min-h-screen bg-gray-50 pb-16">
       {/* Search Form */}
-      <div className="bg-white shadow-sm border-b sticky top-14 z-20">
+      <div className="bg-white shadow-sm border-b sm:sticky sm:top-14 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4">
           <form onSubmit={e => { e.preventDefault(); handleSearch(); }} className="space-y-3">
 
