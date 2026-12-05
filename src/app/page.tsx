@@ -37,7 +37,7 @@ async function getHomeData(): Promise<HomeData | null> {
       prisma.$queryRaw<{ route: string; price: number }[]>`
         select o.code || '-' || d.code route, min(f.price)::int price from "Flight" f
         join "Airport" o on o.id = f."originId" join "Airport" d on d.id = f."destinationId"
-        where f."departureTime" >= (now() at time zone 'UTC') group by 1`,
+        where f."departureTime" >= (now() at time zone 'UTC') and f."priceSource" is not null group by 1`,
       // Real Google Flights fares we've fetched for upcoming dates
       prisma.liveSearchCache.findMany({ where: { key: { startsWith: "serpapi:" } }, select: { key: true, payload: true } }),
     ]);
@@ -133,7 +133,7 @@ export default async function HomePage() {
                 <p className="mt-2 sm:mt-3 text-sm text-gray-600">
                   {fare ? (
                     <>from <span className="font-semibold text-indigo-700 tabular-nums">{formatPrice(fare.price)}</span>
-                      {!fare.live && <span className="ml-1 text-xs text-amber-600">est.</span>}</>
+                      </>
                   ) : "See flights"}
                 </p>
               </Link>
@@ -147,7 +147,7 @@ export default async function HomePage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <h2 className="text-2xl font-bold text-balance mb-8">What you get with NFlightz</h2>
           <div className="grid gap-6 md:grid-cols-3">
-            <Feature title="Live fares" body="Prices come straight from Google Flights when you search, converted to naira. Where a fare is our estimate, it's marked est." />
+            <Feature title="Live fares" body="Real fares only: from Google Flights (converted to naira) or the airline's own website. Where neither has a fare, we link you to the airline instead of guessing." />
             <Feature title="On-time records" body="See each airline's on-time percentage next to its flights, so you can weigh reliability against price." />
             <Feature title="Airlines others miss" body="We load timetables directly from airlines like Enugu Air that don't appear on the big search sites." />
           </div>

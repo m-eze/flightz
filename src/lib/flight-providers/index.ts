@@ -87,7 +87,7 @@ async function runProvider(
 }
 
 /** Same flight sold by several suppliers -> keep the cheapest offer. */
-const rank = (x: LiveFlight) => (x.source === "database" ? 2 : x.price != null ? 3 : 1);
+const rank = (x: LiveFlight) => (x.source !== "database" ? (x.price != null ? 3 : 1) : x.price != null ? 2 : 1.5);
 /** Cheapest first; flights without a fare go last. */
 export const byPrice = (a: { price: number | null }, b: { price: number | null }) =>
   a.price == null ? (b.price == null ? 0 : 1) : b.price == null ? -1 : a.price - b.price;

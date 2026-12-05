@@ -20,7 +20,7 @@ export const databaseProvider: FlightProvider = {
         availableSeats: { gte: pax },
         status: "scheduled",
       },
-      orderBy: { price: "asc" },
+      orderBy: { departureTime: "asc" },
       take: 50,
       include: {
         airline: { select: { id: true, name: true, iata: true, logo: true } },
@@ -38,12 +38,16 @@ export const databaseProvider: FlightProvider = {
       departureTime: f.departureTime.toISOString(),
       arrivalTime: f.arrivalTime.toISOString(),
       duration: f.duration,
-      price: Math.round(f.price),
+      // Only real fares are shown: from the airline's website or Google Flights (see
+      // scripts/real-fares.mjs). Schedule-only flights get no price and can't be booked here.
+      price: f.priceSource ? Math.round(f.price) : null,
+      fareSource: (f.priceSource as "airline" | "google" | null) ?? null,
+      fareCheckedAt: f.priceCheckedAt?.toISOString() ?? null,
       currency: f.currency,
       availableSeats: f.availableSeats,
       aircraft: f.aircraft ?? null,
       source: "database",
-      bookable: true, // bookable through our own /flights/[id]/book flow
+      bookable: !!f.priceSource, // our own /flights/[id]/book flow, only at a real fare
     }));
   },
 };

@@ -7,6 +7,7 @@ import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
 import { randomUUID } from 'node:crypto';
 import { syncEnuguAir } from './enugu-air-importer.mjs';
 import { syncIbomAir } from './ibom-air-timetable.mjs';
+import { syncEnuguFares, syncGoogleFares } from './real-fares.mjs';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -142,6 +143,14 @@ try {
   ibomAir = { error: e instanceof Error ? e.message : String(e) };
 }
 
+// Real fares (after the timetables, so new rows get priced): Enugu Air's website + Google.
+let realFares;
+try {
+  realFares = { enuguAir: await syncEnuguFares({ sql, dry: DRY }), google: await syncGoogleFares({ sql, dry: DRY }) };
+} catch (e) {
+  realFares = { error: e instanceof Error ? e.message : String(e) };
+}
+
 const after = DRY ? [] : await q(`select a.iata, count(f.id)::int n from "Airline" a left join "Flight" f on f."airlineId"=a.id where a.iata = any($1) group by 1`, [AIRLINES.map(a => a.iata)]);
 console.log(JSON.stringify({ dry: DRY, today, window: [dates[0], dates.at(-1)], deletedPast: deleted, legacyDeleted, created: rows.length,
-  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir, ibomAir }, null, 1));
+  breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir, ibomAir, realFares }, null, 1));

@@ -27,6 +27,8 @@ export interface LiveFlight {
   bookable: boolean; // true if the provider can book this offer
   bookingUrl?: string | null; // where to book when we can't (e.g. Google Flights)
   airlineUrl?: string | null; // the airline's own website
+  fareSource?: "airline" | "google" | null; // for database flights: where the fare came from (null = no real fare)
+  fareCheckedAt?: string | null;
 }
 
 export interface FlightProvider {

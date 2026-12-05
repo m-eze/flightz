@@ -169,6 +169,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Only sell at a real fare (airline website or Google Flights), never at a placeholder price.
+    const unpriced = flights.find((f) => !f!.priceSource);
+    if (unpriced) {
+      return NextResponse.json({ error: `${unpriced.flightNumber} has no confirmed fare. Please book it on the airline's website.` }, { status: 400 });
+    }
+
     const totalPrice = flights.reduce((sum, f) => sum + f!.price * passengers, 0);
     const bookingReference = generateRef();
 

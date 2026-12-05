@@ -13,6 +13,7 @@ interface Flight {
   departureTime: string; arrivalTime: string; duration: number;
   price: number | null; priceUsd?: number | null; currency: string; availableSeats: number | null; aircraft: string | null;
   source?: string; bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null;
+  fareSource?: "airline" | "google" | null; fareCheckedAt?: string | null;
 }
 interface LegResult {
   key: string; title: string; from: string; to: string; date: string;
@@ -388,7 +389,7 @@ function FlightsPageContent() {
                   )}
                   {leg.flights.length > 0 && leg.source === "database" && (
                     <p className="mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800 text-pretty">
-                      Live fares aren&apos;t available for this search right now, so these fares and times are estimates. Check with the airline before you travel.
+                      Google Flights isn&apos;t available for this search right now. Times come from airline schedules; fares are shown only where we have a real one, so check the airline&apos;s website for the rest.
                     </p>
                   )}
 
@@ -714,13 +715,11 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
             {f.price != null ? (
               <>
                 <p className="text-xl font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatPrice(f.price)}</p>
-                <p className={`text-[11px] ${live ? "text-gray-500" : "text-amber-700"}`}>
-                  {live ? <>on Google Flights{f.priceUsd != null && <span className="tabular-nums"> · ${f.priceUsd}</span>}</> : "Estimated fare"}
-                </p>
+                <p className="text-[11px] text-gray-500">{fareLabel(f)}</p>
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-gray-900">Fare not on Google</p>
+                <p className="text-sm font-semibold text-gray-900">{live ? "Fare not on Google" : "No fare listed"}</p>
                 <p className="text-[11px] text-gray-500">Check the airline&apos;s price</p>
               </>
             )}
@@ -777,6 +776,13 @@ function BookWith({ flight: f }: { flight: Flight }) {
       ))}
     </p>
   );
+}
+
+function fareLabel(f: Flight) {
+  const checked = f.fareCheckedAt ? `, checked ${dayLabel(f.fareCheckedAt.slice(0, 10), { day: "numeric", month: "short" })}` : "";
+  if (f.source !== "database") return <>on Google Flights{f.priceUsd != null && <span className="tabular-nums"> · ${f.priceUsd}</span>}</>;
+  if (f.fareSource === "airline") return `${shortName(f.airline.name)} website fare${checked}`;
+  return `Google Flights fare${checked}`;
 }
 
 const shortName = (n: string) => n.replace(/\s+(Airways|Airlines|Air Lines)$/i, "");

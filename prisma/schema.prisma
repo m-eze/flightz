@@ -100,6 +100,8 @@ model Flight {
   arrivalTime     DateTime
   duration        Int
   price           Float
+  priceSource     String?   // "airline" (airline website) | "google" (Google Flights, same date); null = no real fare known
+  priceCheckedAt  DateTime?
   currency        String    @default("NGN")
   availableSeats  Int       @default(120)
   aircraft        String?
