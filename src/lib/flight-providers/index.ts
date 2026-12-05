@@ -45,7 +45,7 @@ async function cachePut(key: string, flights: LiveFlight[]) {
   }
 }
 
-const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 8000);
+const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 15000);
 
 // Airlines whose DB flights come from the airline's real published timetable
 // (scripts/enugu-air-importer.mjs), so they're shown alongside live results.
