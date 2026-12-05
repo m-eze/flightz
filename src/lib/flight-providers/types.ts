@@ -18,13 +18,15 @@ export interface LiveFlight {
   departureTime: string; // ISO 8601
   arrivalTime: string; // ISO 8601
   duration: number; // minutes
-  price: number;
+  price: number | null; // null = the source lists the flight without a fare (book with the airline)
+  priceUsd?: number | null; // original fare when converted from US dollars (Google Flights)
   currency: string; // "NGN"
   availableSeats: number | null;
   aircraft: string | null;
   source: string; // provider id
   bookable: boolean; // true if the provider can book this offer
   bookingUrl?: string | null; // where to book when we can't (e.g. Google Flights)
+  airlineUrl?: string | null; // the airline's own website
 }
 
 export interface FlightProvider {

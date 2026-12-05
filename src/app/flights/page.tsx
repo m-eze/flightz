@@ -11,8 +11,8 @@ interface Flight {
   id: string; flightNumber: string; airline: Airline;
   origin: { code: string; city?: string }; destination: { code: string; city?: string };
   departureTime: string; arrivalTime: string; duration: number;
-  price: number; currency: string; availableSeats: number | null; aircraft: string | null;
-  source?: string; bookable?: boolean; bookingUrl?: string | null;
+  price: number | null; priceUsd?: number | null; currency: string; availableSeats: number | null; aircraft: string | null;
+  source?: string; bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null;
 }
 interface LegResult {
   key: string; title: string; from: string; to: string; date: string;
@@ -62,9 +62,11 @@ const airlineKey = (a: Airline) => a.id || a.name;
 const googleUrl = (f: Flight) =>
   f.bookingUrl || `https://www.google.com/travel/flights?q=${encodeURIComponent(`${f.flightNumber} ${f.origin.code} to ${f.destination.code}`)}`;
 
+// Flights without a fare sort after priced ones.
+const byPrice = (a: Flight, b: Flight) => a.price == null ? (b.price == null ? 0 : 1) : b.price == null ? -1 : a.price - b.price;
 const SORTERS: Record<Sort, (a: Flight, b: Flight) => number> = {
-  price: (a, b) => a.price - b.price,
-  duration: (a, b) => a.duration - b.duration || a.price - b.price,
+  price: byPrice,
+  duration: (a, b) => a.duration - b.duration || byPrice(a, b),
   departure: (a, b) => a.departureTime.localeCompare(b.departureTime),
 };
 
@@ -250,14 +252,14 @@ function FlightsPageContent() {
   // Facets come from the unfiltered results.
   const allFlights = legs.flatMap((l) => l.flights);
   const airlineFacets = useMemo(() => {
-    const m = new Map<string, { key: string; airline: Airline; count: number; min: number }>();
+    const m = new Map<string, { key: string; airline: Airline; count: number; min: number | null }>();
     for (const f of allFlights) {
       const k = airlineKey(f.airline);
       const cur = m.get(k);
-      if (cur) { cur.count++; cur.min = Math.min(cur.min, f.price); }
+      if (cur) { cur.count++; if (f.price != null) cur.min = cur.min == null ? f.price : Math.min(cur.min, f.price); }
       else m.set(k, { key: k, airline: f.airline, count: 1, min: f.price });
     }
-    return [...m.values()].sort((a, b) => a.min - b.min);
+    return [...m.values()].sort((a, b) => byPrice({ price: a.min } as Flight, { price: b.min } as Flight));
   }, [allFlights]);
   const hasMixedBookable = allFlights.some(isBookable) && allFlights.some((f) => !isBookable(f));
   const filtersOn = airlines.size > 0 || dayparts.size > 0 || bookableOnly;
@@ -379,6 +381,11 @@ function FlightsPageContent() {
                     <SortTabs sort={sort} onSort={setSort} best={null} />
                   )}
 
+                  {leg === legs[0] && leg.flights.some((f) => f.source !== "database") && (
+                    <p className="mb-3 text-xs text-gray-600 text-pretty">
+                      Prices can differ by where you book. Google Flights fares are in US dollars, shown here in naira at today&apos;s rate; airlines sell in naira on their own websites. Compare both before you pay.
+                    </p>
+                  )}
                   {leg.flights.length > 0 && leg.source === "database" && (
                     <p className="mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800 text-pretty">
                       Live fares aren&apos;t available for this search right now, so these fares and times are estimates. Check with the airline before you travel.
@@ -421,7 +428,7 @@ function FlightsPageContent() {
               <p className="text-xs text-gray-500 truncate">
                 {selected.map((f) => f.flightNumber).join(" + ")} · {qPax} passenger{qPax > 1 ? "s" : ""}
               </p>
-              <p className="text-lg font-bold text-gray-900 tabular-nums">{formatPrice(selected.reduce((s, f) => s + f.price, 0) * qPax)}</p>
+              <p className="text-lg font-bold text-gray-900 tabular-nums">{formatPrice(selected.reduce((s, f) => s + (f.price ?? 0), 0) * qPax)}</p>
             </div>
             <button onClick={continueToBooking} disabled={!allSelected}
               className="shrink-0 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:bg-gray-300 disabled:text-gray-600">
@@ -575,7 +582,7 @@ function DateStrip({ date, today, onPick, disabled }: { date: string; today: str
 
 function SortTabs({ sort, onSort, best }: { sort: Sort; onSort: (s: Sort) => void; best: Record<Sort, Flight> | null }) {
   const tabs: { id: Sort; label: string; value?: string }[] = [
-    { id: "price", label: "Cheapest", value: best ? formatPrice(best.price.price) : undefined },
+    { id: "price", label: "Cheapest", value: best?.price.price != null ? formatPrice(best.price.price) : undefined },
     { id: "duration", label: "Fastest", value: best ? formatDuration(best.duration.duration) : undefined },
     { id: "departure", label: "Earliest", value: best ? formatTime(best.departure.departureTime) : undefined },
   ];
@@ -602,7 +609,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 function FilterPanel(p: {
-  airlineFacets: { key: string; airline: Airline; count: number; min: number }[];
+  airlineFacets: { key: string; airline: Airline; count: number; min: number | null }[];
   airlines: Set<string>; onAirline: (k: string) => void;
   dayparts: Set<Daypart>; onDaypart: (d: Daypart) => void;
   showBookable: boolean; bookableOnly: boolean; onBookable: () => void;
@@ -635,7 +642,7 @@ function FilterPanel(p: {
           {p.airlineFacets.map((a) => (
             <Chip key={a.key} on={p.airlines.has(a.key)} onClick={() => p.onAirline(a.key)}>
               <span className="truncate">{a.airline.name} <span className="text-xs text-gray-500">({a.count})</span></span>
-              <span className="shrink-0 text-xs text-gray-600 tabular-nums">{formatPrice(a.min)}</span>
+              <span className="shrink-0 text-xs text-gray-600 tabular-nums">{a.min != null ? formatPrice(a.min) : "no fare"}</span>
             </Chip>
           ))}
         </div>
@@ -701,34 +708,78 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
           </div>
         </div>
 
-        {/* Price + action */}
+        {/* Price + main action */}
         <div className="flex items-center justify-between gap-4 border-t border-gray-100 pt-3 sm:border-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-2">
           <div className="sm:text-right">
-            <p className="text-xl font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatPrice(f.price)}</p>
-            <p className={`text-[11px] ${live ? "text-gray-500" : "text-amber-700"}`}>{live ? "Google Flights fare" : "Estimated fare"}</p>
+            {f.price != null ? (
+              <>
+                <p className="text-xl font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatPrice(f.price)}</p>
+                <p className={`text-[11px] ${live ? "text-gray-500" : "text-amber-700"}`}>
+                  {live ? <>on Google Flights{f.priceUsd != null && <span className="tabular-nums"> · ${f.priceUsd}</span>}</> : "Estimated fare"}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-gray-900">Fare not on Google</p>
+                <p className="text-[11px] text-gray-500">Check the airline&apos;s price</p>
+              </>
+            )}
           </div>
           {bookable ? (
             <button onClick={onSelect} aria-pressed={selected}
               className={`rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap ${selected ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-indigo-600 text-indigo-700 hover:bg-indigo-50"}`}>
               {selected ? "Selected ✓" : "Select"}
             </button>
+          ) : f.price == null && f.airlineUrl ? (
+            <a href={f.airlineUrl} target="_blank" rel="noopener noreferrer"
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 whitespace-nowrap hover:bg-gray-50">
+              Airline site ↗
+            </a>
           ) : (
             <a href={googleUrl(f)} target="_blank" rel="noopener noreferrer"
               className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 whitespace-nowrap hover:bg-gray-50">
-              Book on Google ↗
+              Google Flights ↗
             </a>
           )}
         </div>
       </div>
-      {onTime != null && (
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-gray-600" title="Estimated from industry data, not live tracking">
-          <span className={`size-2 rounded-full ${onTime >= 75 ? "bg-green-500" : onTime >= 60 ? "bg-yellow-500" : "bg-red-500"}`} />
-          <span className="tabular-nums">{Math.round(onTime)}% on time</span>
-        </p>
-      )}
+
+      {/* Where else to book + reliability */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+        {onTime != null ? (
+          <p className="flex items-center gap-1.5 text-gray-600" title="Estimated from industry data, not live tracking">
+            <span className={`size-2 rounded-full ${onTime >= 75 ? "bg-green-500" : onTime >= 60 ? "bg-yellow-500" : "bg-red-500"}`} />
+            <span className="tabular-nums">{Math.round(onTime)}% on time</span>
+          </p>
+        ) : <span />}
+        <BookWith flight={f} />
+      </div>
     </article>
   );
 }
+
+// Secondary booking routes, so people can compare before paying. The main button
+// already covers one route; list the others.
+function BookWith({ flight: f }: { flight: Flight }) {
+  const bookable = isBookable(f);
+  const mainIsAirline = !bookable && f.price == null && !!f.airlineUrl;
+  const links: { href: string; label: string }[] = [];
+  if (f.airlineUrl && !mainIsAirline) links.push({ href: f.airlineUrl, label: `${shortName(f.airline.name)} website` });
+  if (bookable || mainIsAirline) links.push({ href: googleUrl(f), label: "Google Flights" });
+  if (!links.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
+      <span>{bookable ? "Compare on:" : "Also book on:"}</span>
+      {links.map((l) => (
+        <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:text-indigo-900 underline-offset-2 hover:underline">
+          {l.label} ↗
+        </a>
+      ))}
+    </p>
+  );
+}
+
+const shortName = (n: string) => n.replace(/\s+(Airways|Airlines|Air Lines)$/i, "");
 
 function EmptyState({ title, body, action }: { title: string; body: string; action?: { label: string; onClick: () => void } }) {
   return (

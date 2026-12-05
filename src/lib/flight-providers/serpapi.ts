@@ -69,7 +69,8 @@ export const serpapiProvider: FlightProvider = {
     const itineraries: SerpItinerary[] = [...(data.best_flights || []), ...(data.other_flights || [])];
 
     return itineraries
-      .filter((it) => it.flights.length === 1 && typeof it.price === "number")
+      // Keep flights Google lists without a fare: they are real, users book them with the airline.
+      .filter((it) => it.flights.length === 1)
       .map((it) => {
         const s = it.flights[0];
         const flightNumber = s.flight_number.replace(/\s+/g, "");
@@ -83,7 +84,8 @@ export const serpapiProvider: FlightProvider = {
           departureTime: lagosIso(s.departure_airport.time),
           arrivalTime: lagosIso(s.arrival_airport.time),
           duration: s.duration,
-          price: usdToNgn(it.price!, rate), // per person
+          price: typeof it.price === "number" ? usdToNgn(it.price, rate) : null, // per person
+          priceUsd: it.price ?? null,
           currency: "NGN",
           availableSeats: null,
           aircraft: s.airplane ?? null,

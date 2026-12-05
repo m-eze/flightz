@@ -87,17 +87,21 @@ async function runProvider(
 }
 
 /** Same flight sold by several suppliers -> keep the cheapest offer. */
+const rank = (x: LiveFlight) => (x.source === "database" ? 2 : x.price != null ? 3 : 1);
+/** Cheapest first; flights without a fare go last. */
+export const byPrice = (a: { price: number | null }, b: { price: number | null }) =>
+  a.price == null ? (b.price == null ? 0 : 1) : b.price == null ? -1 : a.price - b.price;
+
 export function dedupe(flights: LiveFlight[]): LiveFlight[] {
   const best = new Map<string, LiveFlight>();
   for (const f of flights) {
     const key = `${f.flightNumber.replace(/\s+/g, "").toUpperCase()}|${f.departureTime.slice(0, 16)}`;
     const cur = best.get(key);
-    // A real live fare always beats our own estimate for the same flight;
-    // between two of the same kind, the cheaper wins.
-    const live = (x: LiveFlight) => x.source !== "database";
-    if (!cur || (live(f) && !live(cur)) || (live(f) === live(cur) && f.price < cur.price)) best.set(key, f);
+    // Same flight twice: a real live fare beats our estimate, which beats a live
+    // listing without a fare; between two of the same kind, the cheaper wins.
+    if (!cur || rank(f) > rank(cur) || (rank(f) === rank(cur) && byPrice(f, cur) < 0)) best.set(key, f);
   }
-  return [...best.values()].sort((a, b) => a.price - b.price);
+  return [...best.values()].sort(byPrice);
 }
 
 async function runCached(p: FlightProvider, params: SearchParams) {
@@ -133,9 +137,12 @@ export async function searchFlights(params: SearchParams) {
     // Same flight number on the searched date = same flight, even if our timetable's
     // time is off (e.g. Ibom's Friday times); the live copy wins.
     const norm = (n: string) => n.replace(/\s+/g, "").toUpperCase();
-    const liveNums = new Set(flights.map((f) => norm(f.flightNumber)));
-    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) && !liveNums.has(norm(f.flightNumber)));
-    flights = dedupe([...flights, ...real]);
+    // A Google listing without a fare loses to our timetable copy (which has an estimate
+    // and can be booked here).
+    const pricedNums = new Set(flights.filter((f) => f.price != null).map((f) => norm(f.flightNumber)));
+    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) && !pricedNums.has(norm(f.flightNumber)));
+    const realNums = new Set(real.map((f) => norm(f.flightNumber)));
+    flights = dedupe([...flights.filter((f) => f.price != null || !realNums.has(norm(f.flightNumber))), ...real]);
   }
 
   return { flights, total: flights.length, source, providers: outcomes };
