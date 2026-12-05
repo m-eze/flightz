@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { formatPrice, formatDuration, formatTime } from "@/lib/utils";
+import AirlineLogo from "@/components/AirlineLogo";
 
 // ---------- types ----------
 interface Airline { id?: string | null; name: string; iata: string | null; logo: string | null }
@@ -673,12 +674,10 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
   const live = f.source !== "database";
   return (
     <article className={`rounded-xl border bg-white p-4 ${selected ? "border-indigo-600 ring-2 ring-indigo-200" : "border-gray-200"}`}>
-      <div className="grid gap-3 sm:grid-cols-[11rem_1fr_9.5rem] sm:items-center sm:gap-6">
+      <div className="grid gap-3 sm:grid-cols-[13rem_1fr_9.5rem] sm:items-center sm:gap-6">
         {/* Airline */}
         <div className="flex items-center gap-2.5 min-w-0">
-          {f.airline.logo
-            ? <img src={f.airline.logo} alt="" className="h-7 w-10 shrink-0 object-contain" />
-            : <span className="h-7 w-10 shrink-0 rounded bg-gray-100" />}
+          <AirlineLogo logo={f.airline.logo} name={f.airline.name} code={f.airline.iata} />
           <div className="min-w-0">
             <p className="text-sm font-medium text-gray-900 truncate">{f.airline.name}</p>
             <p className="text-xs text-gray-500 tabular-nums">{f.flightNumber}{f.aircraft ? ` · ${f.aircraft}` : ""}</p>
@@ -749,8 +748,8 @@ function ResultsSkeleton() {
       <p className="text-sm text-gray-600">Searching live fares… this can take a few seconds.</p>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="rounded-xl border border-gray-200 bg-white p-4 motion-safe:animate-pulse">
-          <div className="grid gap-3 sm:grid-cols-[11rem_1fr_9.5rem] sm:items-center sm:gap-6">
-            <div className="flex items-center gap-2.5"><div className="h-7 w-10 rounded bg-gray-200" /><div className="h-4 w-24 rounded bg-gray-200" /></div>
+          <div className="grid gap-3 sm:grid-cols-[13rem_1fr_9.5rem] sm:items-center sm:gap-6">
+            <div className="flex items-center gap-2.5"><div className="h-8 w-16 rounded bg-gray-200" /><div className="h-4 w-24 rounded bg-gray-200" /></div>
             <div className="h-6 rounded bg-gray-200" />
             <div className="h-8 w-28 rounded bg-gray-200" />
           </div>

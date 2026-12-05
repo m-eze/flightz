@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { formatPrice, formatDate, formatTime } from "@/lib/utils";
+import AirlineLogo from "@/components/AirlineLogo";
 
 interface Stats { airlines: number; airports: number; flights: number; bookings: number }
 interface User { id: string; name: string | null; email: string; role: string; createdAt: string; _count: { bookings: number } }
@@ -257,7 +258,7 @@ export default function AdminPage() {
                     <tr key={a.id} className="border-b border-gray-50 hover:bg-gray-50">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
-                          {a.logo && <img src={a.logo} alt="" className="w-5 h-5 object-contain" />}
+                          <AirlineLogo logo={a.logo} name={a.name} className="h-6 w-12" />
                           <span className="font-medium text-sm">{a.name}</span>
                         </div>
                       </td>
@@ -356,7 +357,7 @@ export default function AdminPage() {
                             <tr key={f.id} className="border-b border-gray-50 hover:bg-gray-50">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-2">
-                                  {f.airline.logo && <img src={f.airline.logo} alt="" className="w-5 h-5 object-contain" />}
+                                  <AirlineLogo logo={f.airline.logo} name={f.airline.name} className="h-6 w-12" />
                                   <div>
                                     <p className="font-mono font-medium">{f.flightNumber}</p>
                                     <p className="text-xs text-gray-400">{f.airline.name}</p>

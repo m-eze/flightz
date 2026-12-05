@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatPrice, formatDuration, formatTime, formatDate } from "@/lib/utils";
+import AirlineLogo from "@/components/AirlineLogo";
 
 interface LegInfo {
   legType: string;
@@ -163,9 +164,7 @@ export default function DashboardPage() {
                             {leg.legType}
                           </span>
                           <div className="flex items-center gap-2">
-                            {f.airline.logo && (
-                              <img src={f.airline.logo} alt="" className="w-5 h-5 object-contain" />
-                            )}
+                            <AirlineLogo logo={f.airline.logo} name={f.airline.name} className="h-5 w-10" />
                             <span className="text-xs font-medium">{f.airline.name}</span>
                             <span className="text-xs text-gray-400">{f.flightNumber}</span>
                           </div>
@@ -190,9 +189,7 @@ export default function DashboardPage() {
                         flight
                       </span>
                       <div className="flex items-center gap-2">
-                        {b.flight.airline.logo && (
-                          <img src={b.flight.airline.logo} alt="" className="w-5 h-5 object-contain" />
-                        )}
+                        <AirlineLogo logo={b.flight.airline.logo} name={b.flight.airline.name} className="h-5 w-10" />
                         <span className="text-xs font-medium">{b.flight.airline.name}</span>
                         <span className="text-xs text-gray-400">{b.flight.flightNumber}</span>
                       </div>

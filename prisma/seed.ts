@@ -80,7 +80,7 @@ setTimeout(async () => {
       { name: "XEJet", iata: "U0", icao: "XEJ", logo: "/airlines/xejet-logo.svg", hub: "ABV" },
       { name: "NG Eagle", iata: "ND", icao: "NGE", logo: "/airlines/ngeagle_logo.png", hub: "ABV" },
       { name: "West Link Airlines", iata: "WL", icao: "WLA", logo: "/airlines/west_link_airlines-logo.png", hub: "ABV" },
-      { name: "Pan African Airlines", iata: "PF", icao: "NFL", logo: "/airlines/Pan_African_Airlines-Logo.webp", hub: "LOS" },
+      { name: "Pan African Airlines", iata: "PF", icao: "NFL", logo: null, hub: "LOS" },
       { name: "Allied Air", iata: "LP", icao: "AJK", logo: "/airlines/allied-air.png", hub: "LOS" },
       { name: "K-Impex Airline", iata: "KX", icao: "KXP", logo: "/airlines/kimpex-logo.jpg", hub: "ABV" },
       { name: "Dornier Aviation Nigeria", iata: "DH", icao: "DAV", logo: "/airlines/dornier_aviation-logo.png", hub: "LOS" },

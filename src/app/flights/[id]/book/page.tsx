@@ -3,6 +3,7 @@
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { formatPrice, formatDuration, formatTime, formatDate } from "@/lib/utils";
+import AirlineLogo from "@/components/AirlineLogo";
 
 interface FlightDetail {
   id: string;
@@ -32,9 +33,7 @@ function SuccessView({ bookingRef, flight, pax }: { bookingRef: string; flight: 
 
         <div className="bg-gray-50 rounded-xl p-4 text-left text-sm mb-6">
           <div className="flex items-center gap-3 mb-3">
-            {flight.airline.logo && (
-              <img src={flight.airline.logo} alt="" className="w-8 h-8 object-contain" />
-            )}
+            <AirlineLogo logo={flight.airline.logo} name={flight.airline.name} className="h-8 w-16" />
             <div>
               <p className="font-semibold">{flight.airline.name} · {flight.flightNumber}</p>
               <p className="text-gray-500 text-xs">{flight.origin.city} ({flight.origin.code}) → {flight.destination.city} ({flight.destination.code})</p>
@@ -120,9 +119,7 @@ function BookingForm({ flight, pax, router }: { flight: FlightDetail; pax: numbe
         <div className="bg-white rounded-xl border border-gray-200 p-5 mb-5">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-3">
-              {flight.airline.logo && (
-                <img src={flight.airline.logo} alt="" className="w-9 h-9 object-contain" />
-              )}
+              <AirlineLogo logo={flight.airline.logo} name={flight.airline.name} className="h-9 w-[72px]" />
               <div>
                 <p className="font-semibold text-sm">{flight.airline.name}</p>
                 <p className="text-xs text-gray-500">{flight.flightNumber}{flight.aircraft ? ` · ${flight.aircraft}` : ""}</p>

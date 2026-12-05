@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/utils";
 import HomeSearch from "@/components/HomeSearch";
+import AirlineLogo from "@/components/AirlineLogo";
 
 // Rebuilt at most once an hour, so the numbers stay current without a DB hit per visit.
 export const revalidate = 3600;
@@ -106,11 +107,7 @@ export default async function HomePage() {
             <ul className="flex flex-wrap gap-2">
               {data.airlines.map((a) => (
                 <li key={a.name} className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white pl-1.5 pr-3 py-1.5">
-                  {a.logo ? (
-                    <img src={a.logo} alt="" className="h-6 w-12 rounded object-contain bg-white" />
-                  ) : (
-                    <span className="h-6 w-12 rounded bg-indigo-100" />
-                  )}
+                  <AirlineLogo logo={a.logo} name={a.name} className="h-7 w-14" />
                   <span className="text-sm text-gray-700">{a.name}</span>
                 </li>
               ))}

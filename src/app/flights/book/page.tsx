@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, useCallback } from "react";
 import { formatPrice, formatDuration, formatTime, formatDate } from "@/lib/utils";
+import AirlineLogo from "@/components/AirlineLogo";
 
 interface FlightDetail {
   id: string;
@@ -140,13 +141,7 @@ export function BookFlightsPageContent() {
                     {tripType === "return" ? (i === 0 ? "OUTBOUND" : "RETURN") : `LEG ${i + 1}`}
                   </span>
                   <div className="flex items-center space-x-2 mt-1">
-                    {flight.airline.logo && (
-                      <img
-                        src={flight.airline.logo}
-                        alt={`${flight.airline.name} logo`}
-                        className="w-6 h-6 object-contain"
-                      />
-                    )}
+                    <AirlineLogo logo={flight.airline.logo} name={flight.airline.name} className="h-6 w-12" />
                     <span className="font-medium text-sm">{flight.airline.name}</span>
                   </div>
                   <span className="text-xs text-gray-500">{flight.flightNumber} · {flight.aircraft}</span>

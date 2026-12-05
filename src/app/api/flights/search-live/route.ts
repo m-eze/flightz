@@ -19,7 +19,7 @@ async function linkAirlines(flights: LiveFlight[]) {
     if (f.airline.id) continue;
     // Name first: Google's codes can differ from ours (e.g. United Nigeria "UN" vs "U5")
     const a = byName.get(f.airline.name.toLowerCase()) ?? byIata.get(f.airline.iata.toUpperCase());
-    if (a) f.airline = { ...f.airline, id: a.id, name: a.name, logo: f.airline.logo ?? a.logo };
+    if (a) f.airline = { ...f.airline, id: a.id, name: a.name, logo: a.logo ?? f.airline.logo }; // our curated logo beats Google's (often a generic placeholder)
   }
 }
 
