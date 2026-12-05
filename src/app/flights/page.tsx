@@ -14,6 +14,7 @@ interface Flight {
   price: number | null; priceUsd?: number | null; currency: string; availableSeats: number | null; aircraft: string | null;
   source?: string; bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null;
   fareSource?: "airline" | "google" | null; fareCheckedAt?: string | null;
+  fares?: { source: "google" | "airline"; price: number; priceUsd?: number | null; checkedAt?: string | null }[];
 }
 interface LegResult {
   key: string; title: string; from: string; to: string; date: string;
@@ -719,7 +720,7 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-gray-900">{live ? "Fare not on Google" : "No fare listed"}</p>
+                <p className="text-sm font-semibold text-gray-900">No fare found</p>
                 <p className="text-[11px] text-gray-500">Check the airline&apos;s price</p>
               </>
             )}
@@ -729,8 +730,8 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
               className={`rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap ${selected ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-indigo-600 text-indigo-700 hover:bg-indigo-50"}`}>
               {selected ? "Selected ✓" : "Select"}
             </button>
-          ) : f.price == null && f.airlineUrl ? (
-            <a href={f.airlineUrl} target="_blank" rel="noopener noreferrer"
+          ) : (mainFare(f)?.source === "airline" || (f.price == null && f.airlineUrl)) ? (
+            <a href={f.airlineUrl || googleUrl(f)} target="_blank" rel="noopener noreferrer"
               className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 whitespace-nowrap hover:bg-gray-50">
               Airline site ↗
             </a>
@@ -757,32 +758,47 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
   );
 }
 
-// Secondary booking routes, so people can compare before paying. The main button
-// already covers one route; list the others.
+// Every place to book this flight, with its price where we know it, so people can
+// compare Google Flights against the airline's own website before paying.
 function BookWith({ flight: f }: { flight: Flight }) {
-  const bookable = isBookable(f);
-  const mainIsAirline = !bookable && f.price == null && !!f.airlineUrl;
-  const links: { href: string; label: string }[] = [];
-  if (f.airlineUrl && !mainIsAirline) links.push({ href: f.airlineUrl, label: `${shortName(f.airline.name)} website` });
-  if (bookable || mainIsAirline) links.push({ href: googleUrl(f), label: "Google Flights" });
-  if (!links.length) return null;
+  const fares = f.fares ?? [];
+  const sources: ("airline" | "google")[] = f.airlineUrl ? ["airline", "google"] : ["google"];
+  const rows = sources
+    .map((src) => ({ src, fare: fares.find((x) => x.source === src) }))
+    .sort((a, b) => (a.fare?.price ?? Infinity) - (b.fare?.price ?? Infinity));
+  const cheapest = fares.length > 1 ? fares[0].source : null;
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
-      <span>{bookable ? "Compare on:" : "Also book on:"}</span>
-      {links.map((l) => (
-        <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:text-indigo-900 underline-offset-2 hover:underline">
-          {l.label} ↗
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
+      <span>{f.bookable !== false ? "Compare:" : "Book on:"}</span>
+      {rows.map(({ src, fare }) => (
+        <a key={src} href={siteUrl(f, src)} target="_blank" rel="noopener noreferrer"
+          className="font-medium text-indigo-700 hover:text-indigo-900 underline-offset-2 hover:underline">
+          {siteName(f, src)}{" "}
+          <span className="tabular-nums">{fare ? formatPrice(fare.price) : "check price"}</span>
+          {cheapest === src && <span className="ml-1 rounded bg-green-100 px-1 text-[10px] font-semibold text-green-800">cheapest</span>} ↗
         </a>
       ))}
-    </p>
+    </div>
   );
 }
 
+type FareT = NonNullable<Flight["fares"]>[number];
+const siteName = (f: Flight, src: "google" | "airline") => (src === "google" ? "Google Flights" : `${shortName(f.airline.name)} website`);
+const siteUrl = (f: Flight, src: "google" | "airline") => (src === "google" ? googleUrl(f) : f.airlineUrl || googleUrl(f));
+const checkedNote = (fare: FareT) =>
+  fare.checkedAt ? `checked ${dayLabel(fare.checkedAt.slice(0, 10), { day: "numeric", month: "short" })}` : "live";
+
+/** The fare behind the big price on the card. */
+function mainFare(f: Flight): FareT | undefined {
+  const fares = f.fares ?? [];
+  if (f.bookable !== false && f.fareSource) return fares.find((x) => x.source === f.fareSource) ?? { source: f.fareSource, price: f.price ?? 0, checkedAt: f.fareCheckedAt };
+  return fares[0];
+}
+
 function fareLabel(f: Flight) {
-  const checked = f.fareCheckedAt ? `, checked ${dayLabel(f.fareCheckedAt.slice(0, 10), { day: "numeric", month: "short" })}` : "";
-  if (f.source !== "database") return <>on Google Flights{f.priceUsd != null && <span className="tabular-nums"> · ${f.priceUsd}</span>}</>;
-  if (f.fareSource === "airline") return `${shortName(f.airline.name)} website fare${checked}`;
-  return `Google Flights fare${checked}`;
+  const m = mainFare(f);
+  if (!m) return null;
+  return <>{siteName(f, m.source)} fare{m.source === "google" && m.priceUsd != null && <span className="tabular-nums"> (${m.priceUsd})</span>} · {checkedNote(m)}</>;
 }
 
 const shortName = (n: string) => n.replace(/\s+(Airways|Airlines|Air Lines)$/i, "");

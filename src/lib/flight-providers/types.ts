@@ -9,6 +9,13 @@ export interface SearchParams {
   pax: number;
 }
 
+export interface Fare {
+  source: "google" | "airline";
+  price: number; // NGN per person
+  priceUsd?: number | null;
+  checkedAt?: string | null; // when we saw it (null = just now)
+}
+
 export interface LiveFlight {
   id: string; // unique within its provider
   flightNumber: string; // e.g. "P47120"
@@ -29,6 +36,7 @@ export interface LiveFlight {
   airlineUrl?: string | null; // the airline's own website
   fareSource?: "airline" | "google" | null; // for database flights: where the fare came from (null = no real fare)
   fareCheckedAt?: string | null;
+  fares?: Fare[]; // every known price for this flight, cheapest first (filled by dedupe)
 }
 
 export interface FlightProvider {

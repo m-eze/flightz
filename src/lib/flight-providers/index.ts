@@ -6,15 +6,17 @@
 import { databaseProvider } from "./database";
 import { mockProvider } from "./mock";
 import { serpapiProvider } from "./serpapi";
+import { airlineSitesProvider } from "./airline-sites";
 import { prisma } from "@/lib/prisma";
-import type { FlightProvider, LiveFlight, ProviderOutcome, SearchParams } from "./types";
+import type { Fare, FlightProvider, LiveFlight, ProviderOutcome, SearchParams } from "./types";
 
-export type { LiveFlight, SearchParams, ProviderOutcome } from "./types";
+export type { Fare, LiveFlight, SearchParams, ProviderOutcome } from "./types";
 
 // Register real suppliers here as their adapters are written (e.g. tiqwaProvider).
 const REGISTRY: Record<string, FlightProvider> = {
   mock: mockProvider,
   serpapi: serpapiProvider,
+  airlines: airlineSitesProvider,
 };
 
 // Live answers are cached in Postgres per provider/route/day to protect paid quotas
@@ -52,8 +54,9 @@ const TIMEOUT_MS = Number(process.env.FLIGHT_PROVIDER_TIMEOUT_MS || 15000);
 const TIMETABLE_AIRLINES = new Set(["EE", "QI"]);
 
 export function enabledProviders(): FlightProvider[] {
-  const ids = (process.env.FLIGHT_PROVIDERS || "")
-    .split(",")
+  // Airline websites are free (no quota), so they always run unless "-airlines" is listed.
+  const raw = process.env.FLIGHT_PROVIDERS || "";
+  const ids = [...raw.split(","), ...(/-airlines/.test(raw) ? [] : ["airlines"])]
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   return ids
@@ -86,22 +89,58 @@ async function runProvider(
   }
 }
 
-/** Same flight sold by several suppliers -> keep the cheapest offer. */
-const rank = (x: LiveFlight) => (x.source !== "database" ? (x.price != null ? 3 : 1) : x.price != null ? 2 : 1.5);
+/** Which copy of a flight to keep: bookable here > priced live > priced DB > unpriced. */
+const rank = (x: LiveFlight) =>
+  x.bookable ? 5 : x.price != null ? (x.source !== "database" ? 4 : 3) : x.source === "database" ? 2 : 1;
 /** Cheapest first; flights without a fare go last. */
 export const byPrice = (a: { price: number | null }, b: { price: number | null }) =>
   a.price == null ? (b.price == null ? 0 : 1) : b.price == null ? -1 : a.price - b.price;
 
+const normNumber = (n: string) => { const c = n.replace(/\s+/g, "").toUpperCase(); return c.slice(0, 2) + c.slice(2).replace(/^0+(?=\d)/, ""); };
+// Lagos calendar date: our timetables and Google sometimes disagree on the minute.
+const lagosDate = (iso: string) => new Date(Date.parse(iso) + 3600e3).toISOString().slice(0, 10);
+
+function faresOf(f: LiveFlight): Fare[] {
+  if (f.price == null) return [];
+  if (f.source === "serpapi") return [{ source: "google", price: f.price, priceUsd: f.priceUsd ?? null, checkedAt: null }];
+  if (f.source === "airline-sites") return [{ source: "airline", price: f.price, checkedAt: null }];
+  if (f.source === "database" && f.fareSource) return [{ source: f.fareSource, price: f.price, checkedAt: f.fareCheckedAt ?? null }];
+  return [];
+}
+
+/**
+ * Same flight (number + Lagos date) from several sources -> one card that keeps every
+ * known fare (Google Flights, the airline's website), so people can compare.
+ */
 export function dedupe(flights: LiveFlight[]): LiveFlight[] {
-  const best = new Map<string, LiveFlight>();
+  const groups = new Map<string, LiveFlight[]>();
   for (const f of flights) {
-    const key = `${f.flightNumber.replace(/\s+/g, "").toUpperCase()}|${f.departureTime.slice(0, 16)}`;
-    const cur = best.get(key);
-    // Same flight twice: a real live fare beats our estimate, which beats a live
-    // listing without a fare; between two of the same kind, the cheaper wins.
-    if (!cur || rank(f) > rank(cur) || (rank(f) === rank(cur) && byPrice(f, cur) < 0)) best.set(key, f);
+    const key = `${normNumber(f.flightNumber)}|${lagosDate(f.departureTime)}`;
+    groups.set(key, [...(groups.get(key) ?? []), f]);
   }
-  return [...best.values()].sort(byPrice);
+  const out: LiveFlight[] = [];
+  for (const g of groups.values()) {
+    const base = { ...g.reduce((a, b) => (rank(b) > rank(a) || (rank(b) === rank(a) && byPrice(b, a) < 0) ? b : a)) };
+    // One fare per source; a fresh (live) one beats a stored one.
+    const bySource = new Map<string, Fare>();
+    for (const f of g) for (const fare of faresOf(f)) {
+      const cur = bySource.get(fare.source);
+      if (!cur || (cur.checkedAt && !fare.checkedAt) || (!!cur.checkedAt === !!fare.checkedAt && fare.price < cur.price)) bySource.set(fare.source, fare);
+    }
+    base.fares = [...bySource.values()].sort((a, b) => a.price - b.price);
+    // Bookable here: keep our selling price. Otherwise show the cheapest known fare.
+    if (!base.bookable && base.fares.length) {
+      base.price = base.fares[0].price;
+      base.priceUsd = base.fares.find((x) => x.source === "google")?.priceUsd ?? null;
+    }
+    // Live sources know today's exact times better than our stored timetable.
+    const live = g.find((f) => f.source !== "database");
+    if (base.source === "database" && live) Object.assign(base, { departureTime: live.departureTime, arrivalTime: live.arrivalTime, duration: live.duration });
+    base.availableSeats = base.availableSeats ?? g.find((f) => f.availableSeats != null)?.availableSeats ?? null;
+    base.aircraft = base.aircraft ?? g.find((f) => f.aircraft)?.aircraft ?? null;
+    out.push(base);
+  }
+  return out.sort(byPrice);
 }
 
 async function runCached(p: FlightProvider, params: SearchParams) {
@@ -122,7 +161,7 @@ export async function searchFlights(params: SearchParams) {
   const dbPromise = runProvider(databaseProvider, params, 25_000);
   const results = await Promise.all(providers.map((p) => (p.id === "mock" ? runProvider(p, params) : runCached(p, params))));
   const outcomes = results.map((r) => r.outcome);
-  let flights = dedupe(results.flatMap((r) => r.flights));
+  let flights = results.flatMap((r) => r.flights);
   const source = flights.length ? "live" : "database";
 
   // Our own DB is the safety net (generous timeout for Neon cold starts). When live
@@ -132,17 +171,11 @@ export async function searchFlights(params: SearchParams) {
   const db = await dbPromise;
   outcomes.push(db.outcome);
   if (!flights.length) {
-    flights = db.flights;
+    flights = dedupe(db.flights);
   } else {
-    // Same flight number on the searched date = same flight, even if our timetable's
-    // time is off (e.g. Ibom's Friday times); the live copy wins.
-    const norm = (n: string) => n.replace(/\s+/g, "").toUpperCase();
-    // A Google listing without a fare loses to our timetable copy (which has an estimate
-    // and can be booked here).
-    const pricedNums = new Set(flights.filter((f) => f.price != null).map((f) => norm(f.flightNumber)));
-    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) && !pricedNums.has(norm(f.flightNumber)));
-    const realNums = new Set(real.map((f) => norm(f.flightNumber)));
-    flights = dedupe([...flights.filter((f) => f.price != null || !realNums.has(norm(f.flightNumber))), ...real]);
+    // Timetable airlines' DB rows are real flights (often bookable here); merge them in.
+    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()));
+    flights = dedupe([...flights, ...real]);
   }
 
   return { flights, total: flights.length, source, providers: outcomes };
