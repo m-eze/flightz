@@ -202,7 +202,7 @@ html { scroll-padding-top: 20px; }
     h1 { font-size: 34px; } h1 + p { color: var(--mute); margin: 8px 0 22px; } .bk { width: 100%; } }
   .or { display: flex; align-items: center; gap: 12px; color: var(--mute); font-size: 14px; margin-block: 16px; &::before, &::after { content: ""; flex: 1; height: 1px; background: var(--line); } }
   .swapto { text-align: center; color: var(--mute); margin-top: 18px; }
-  .a { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .textlink { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   .form { display: grid; gap: 14px;
     label > span { display: block; font-size: 15px; font-weight: 600; margin-bottom: 5px; } small { color: var(--mute); display: block; margin-top: 5px; font-size: 14px; } }
   .field { width: 100%; min-height: 48px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 0 14px; font-size: 16px; &::placeholder { color: var(--mute); } &:disabled { background: var(--soft); color: var(--mute); } }

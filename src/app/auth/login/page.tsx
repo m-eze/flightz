@@ -46,7 +46,7 @@ export default function LoginPage() {
         <label><span>Password</span><input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         <button type="submit" className="bk hotgo" disabled={loading}>{loading ? "Signing in" : "Sign in"}</button>
       </form>
-      <p className="swapto">New here? <Link className="a" href="/auth/register">Create an account</Link></p>
+      <p className="swapto">New here? <Link className="textlink" href="/auth/register">Create an account</Link></p>
     </Gate>
   );
 }
