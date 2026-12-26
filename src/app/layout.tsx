@@ -9,6 +9,9 @@ const sans = Rethink_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-r
 const mono = B612_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-b612", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://flightz-melvin-eze-projects.vercel.app"), // where shared links find opengraph-image.png
+  openGraph: { siteName: "NFlightz", type: "website", locale: "en_NG" },
+  twitter: { card: "summary_large_image" },
   title: "NFlightz — Nigerian domestic flights in one search",
   description: "Compare live fares and departure times across Nigerian airlines, then book on the airline's own website.",
 };
