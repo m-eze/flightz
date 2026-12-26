@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import DayFlights from "@/components/DayFlights";
 import { Fare } from "@/components/Fare";
 import HandOff from "@/components/HandOff";
 import { Hem, PLANE } from "@/components/Logo";
 import SiteFooter from "@/components/SiteFooter";
 import TripSearch from "@/components/TripSearch";
+import { count } from "@/lib/count";
 import { cityName } from "@/lib/nigeria";
 import { searchLeg, type Flight, type LegResult } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
@@ -35,6 +36,7 @@ function Flights() {
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState<Query | null>(null); // open search form
   const [booking, setBooking] = useState<Flight | null>(null);
+  const counted = useRef<string[]>([]); // flights already in our search totals
   const key = `${search}#${tries}`;
   const results = found?.key === key ? found.legs : null;
   const at = Math.min(active, Math.max(legs.length - 1, 0)), leg = legs[at], result = results?.[at];
@@ -43,6 +45,10 @@ function Flights() {
     if (!search) return;
     const stop = new AbortController();
     const q = parseQuery(new URLSearchParams(search.split("?")[1]))!;
+    // Count each route and day once: not again on "Try again", or when only another flight in the trip changes.
+    const now = legsOf(q).filter((l) => l.date >= lagosToday()), id = (l: { from: string; to: string; date: string }) => `${l.from}-${l.to}:${l.date}`;
+    for (const l of now) if (!counted.current.includes(id(l))) count({ kind: "search", from: l.from, to: l.to });
+    counted.current = now.map(id);
     // Each flight's results show as soon as they arrive; a slow leg doesn't hold up the others.
     legsOf(q).forEach(async (l, i) => {
       try {

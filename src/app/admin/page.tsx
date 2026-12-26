@@ -3,9 +3,15 @@
 import { useEffect, useState } from "react";
 import AirlineLogo from "@/components/AirlineLogo";
 import { bookingState, Loading, Notice, Page, Tag } from "@/components/Page";
+import { cityName } from "@/lib/nigeria";
 import { clock, dayLabel, lagosDay, naira } from "@/lib/trip";
 
 interface Stats { airlines: number; airports: number; flights: number; bookings: number }
+interface TrafficData {
+  since: string; started: boolean; searches: number; toAirlines: number; toGoogle: number;
+  sites: { site: string; name: string; logo: string | null; clicks: number }[];
+  routes: { route: string; searches: number; clicks: number }[];
+}
 interface AirlineRow { id: string; name: string; iata: string | null; logo: string | null; _count: { flights: number } }
 interface User { id: string; name: string | null; email: string; role: string; createdAt: string; _count: { bookings: number } }
 interface Booking {
@@ -19,7 +25,7 @@ interface FlightRow {
   departureTime: string; arrivalTime: string; price: number; availableSeats: number; status: string;
 }
 
-const TABS = [["overview", "Overview"], ["flights", "Flights"], ["bookings", "Bookings"], ["users", "Users"]] as const;
+const TABS = [["overview", "Overview"], ["traffic", "Traffic"], ["flights", "Flights"], ["bookings", "Bookings"], ["users", "Users"]] as const;
 const FAILED = "We couldn't load this. Reload the page to try again.";
 const when = (iso: string) => `${dayLabel(lagosDay(iso))}, ${clock(iso)}`;
 
@@ -46,7 +52,7 @@ export default function AdminPage() {
         {TABS.map(([k, label]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}><b>{label}</b></button>)}
       </div>
     }>
-      {tab === "overview" ? <Overview /> : tab === "flights" ? <Flights /> : tab === "bookings" ? <Bookings /> : <Users />}
+      {tab === "overview" ? <Overview /> : tab === "traffic" ? <Traffic /> : tab === "flights" ? <Flights /> : tab === "bookings" ? <Bookings /> : <Users />}
     </Page>
   );
 }
@@ -74,6 +80,47 @@ function Overview() {
           </table>
         </div>
       ) : <Notice tone="bad">{FAILED}</Notice>}
+    </>
+  );
+}
+
+const PERIODS = [[7, "7 days"], [30, "30 days"], [90, "90 days"]] as const;
+const num = (n: number) => n.toLocaleString("en-NG");
+
+/** Totals behind any deal with an airline: what people search, and which sites we send them to. */
+function Traffic() {
+  const [days, setDays] = useState<number>(30);
+  const { data, loading } = useLoad<TrafficData>(`/api/admin/traffic?days=${days}`);
+  return (
+    <>
+      <div className="tools" role="group" aria-label="Period">
+        {PERIODS.map(([d, label]) => <button key={d} type="button" className="chip" aria-pressed={days === d} onClick={() => setDays(d)}>{label}</button>)}
+      </div>
+      {loading ? <Loading what="traffic" /> : !data ? <Notice tone="bad">{FAILED}</Notice>
+        : !data.started ? <Notice tone="plain">Nothing counted yet. Searches and clicks appear here as visitors make them. Yours don&apos;t count while you&apos;re signed in as admin.</Notice>
+        : (
+          <>
+            <dl className="totals num">
+              {([["Searches", num(data.searches)], ["Sent to airlines", num(data.toAirlines)], ["Sent to Google", num(data.toGoogle)],
+                ["Clicks per 100", data.searches ? String(Math.round((data.toAirlines + data.toGoogle) / data.searches * 1000) / 10) : "0"]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+            <p className="meta">Since {dayLabel(data.since, { day: "numeric", month: "long", year: "numeric" })}. A return trip counts as two searches, one each way. Your own don&apos;t count while you&apos;re signed in as admin.</p>
+            <h2>Where we send people</h2>
+            {data.sites.length ? (
+              <div className="sheet"><table>
+                <thead><tr><th>Site</th><th className="r">Clicks</th></tr></thead>
+                <tbody>{data.sites.map((s) => <tr key={s.site}><td>{s.logo ? <Airline logo={s.logo} name={s.name}>{s.name}</Airline> : s.name}</td><td className="r num">{num(s.clicks)}</td></tr>)}</tbody>
+              </table></div>
+            ) : <Notice tone="plain">No clicks in this period.</Notice>}
+            <h2>Most searched routes</h2>
+            {data.routes.length ? (
+              <div className="sheet"><table>
+                <thead><tr><th>Route</th><th className="r">Searches</th><th className="r">Clicks</th></tr></thead>
+                <tbody>{data.routes.map((r) => <tr key={r.route}><td>{r.route.split("-").map(cityName).join(" to ")}</td><td className="r num">{num(r.searches)}</td><td className="r num">{num(r.clicks)}</td></tr>)}</tbody>
+              </table></div>
+            ) : <Notice tone="plain">No searches in this period.</Notice>}
+          </>
+        )}
     </>
   );
 }

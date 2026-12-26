@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { clock, dayLabel, lagosDay, naira } from "@/lib/trip";
 import { googleUrl, shortName, type Flight } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
+import { count } from "@/lib/count";
 import { cityName } from "@/lib/nigeria";
 
 /** Last stop before the airline's own site: what will be filled in, and what to look for. */
@@ -24,6 +25,8 @@ export default function HandOff({ flight: f, pax, next, onClose }: {
     [pax > 1 ? "Expect to pay for all" : "Expect to pay", fare ? <>{naira(fare.price * pax)}{!fare.confirmed && <small>Google estimate, may differ</small>}</> : "Not known yet"],
   ];
 
+  const opened = () => count({ kind: "click", from: f.origin.code, to: f.destination.code, airline: google ? null : { name: f.airline.name, iata: f.airline.iata } });
+
   return (
     <dialog ref={ref} className="ask" aria-labelledby="ask-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
       <div className="hd">
@@ -36,7 +39,7 @@ export default function HandOff({ flight: f, pax, next, onClose }: {
           : f.airlineOpens === "route" ? "Their site opens on a search form with your cities filled in. Choose the rest yourself:"
           : `Their site opens on the home page. Search ${cityName(f.origin.code)} to ${cityName(f.destination.code)} with:`}</p>
         <dl className="num">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <a className="out" href={f.airlineUrl || googleUrl(f)} target="_blank" rel="noopener noreferrer">Open {google ? "Google Flights" : `${site}'s site`}</a>
+        <a className="out" href={f.airlineUrl || googleUrl(f)} target="_blank" rel="noopener noreferrer" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>Open {google ? "Google Flights" : `${site}'s site`}</a>
         {next && <button type="button" className="bk quiet next" onClick={next.go}>{next.label}</button>}
         <button type="button" className="x" onClick={() => ref.current?.close()}>Back to flights</button>
       </div>

@@ -28,6 +28,12 @@ export function airlineSite(a: { name: string; iata?: string | null }): string |
   return BY_NAME[a.name.trim().toLowerCase()] ?? (a.iata ? BY_IATA[a.iata.toUpperCase()] : undefined) ?? null;
 }
 
+/** Short, stable name for an airline's site in our click totals, e.g. "flyairpeace.com". */
+export function siteKey(a: { name: string; iata?: string | null }): string | null {
+  const url = airlineSite(a);
+  return url && new URL(url).hostname.replace(/^www\./, "");
+}
+
 export interface AirlineLink {
   url: string;
   /** results = opens on this route and date; route = cities filled in, date still to pick; home = home page */

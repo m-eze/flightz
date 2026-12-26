@@ -37,6 +37,18 @@ model Subscription {
   @@index([currentEnd])
 }
 
+/// How often each route was searched and each airline's site opened, per day. Totals only:
+/// nothing here says who searched. Written by /api/count, shown in admin.
+model DailyCount {
+  day   String // Lagos date, YYYY-MM-DD
+  kind  String // "search" | "click"
+  route String // "LOS-ABV"
+  site  String @default("") // clicks only: the site opened, e.g. "flyairpeace.com" or "google"
+  n     Int    @default(0)
+
+  @@id([day, kind, route, site])
+}
+
 model LiveSearchCache {
   key       String   @id // "<provider>:<FROM>-<TO>:<YYYY-MM-DD>"
   payload   Json
