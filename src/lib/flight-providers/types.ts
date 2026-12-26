@@ -50,12 +50,14 @@ export interface LiveFlight {
 
 export interface FlightProvider {
   id: string;
+  /** Airline code, when this source is one airline's own site. Those share the id "airlines". */
+  airline?: string;
   name: string;
   /** True when the env vars this provider needs are present. */
   isConfigured(): boolean;
   search(params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
-  /** One airline's flights, priced for the whole party. For providers whose search prices a single traveller. */
-  searchAirline?(iata: string, params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
+  /** The same flights priced for the whole party. For airlines whose search prices a single traveller. */
+  searchGroup?(params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
 }
 
 export interface ProviderOutcome {

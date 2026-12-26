@@ -139,18 +139,14 @@ export function valuejetFlights(journeys: VjJourney[]): LiveFlight[] {
   return [...byNumber.values()];
 }
 
-export const airlineSitesProvider: FlightProvider = {
-  id: "airlines",
-  name: "Airline websites",
-  isConfigured: () => true,
-  async search(params, signal) {
-    const jobs = [...VIDECOM.map((s) => videcom(s, { ...params, pax: 1 }, signal)), valuejet(params, signal)];
-    const settled = await Promise.allSettled(jobs);
-    for (const s of settled) if (s.status === "rejected") console.warn("[airline-sites]", s.reason instanceof Error ? s.reason.message : s.reason);
-    return settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
-  },
-  async searchAirline(iata, params, signal) {
-    const site = VIDECOM.find((s) => s.iata === iata);
-    return site ? videcom(site, params, signal) : [];
-  },
-};
+/** Each airline is its own source, so a slow or broken site only holds up its own flights. */
+const source = (site: Site, more: Pick<FlightProvider, "search" | "searchGroup">): FlightProvider =>
+  ({ id: "airlines", airline: site.iata, name: site.name, isConfigured: () => true, ...more });
+
+export const airlineProviders: FlightProvider[] = [
+  ...VIDECOM.map((s) => source(s, {
+    search: (params, signal) => videcom(s, { ...params, pax: 1 }, signal),
+    searchGroup: (params, signal) => videcom(s, params, signal),
+  })),
+  source(VALUEJET, { search: valuejet }),
+];

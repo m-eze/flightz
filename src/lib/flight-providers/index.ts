@@ -6,7 +6,7 @@
 import { databaseProvider, isGoogleRow } from "./database";
 import { mockProvider } from "./mock";
 import { serpapiProvider } from "./serpapi";
-import { airlineSitesProvider } from "./airline-sites";
+import { airlineProviders } from "./airline-sites";
 import { pauseGoogle, takeGoogleSearch } from "./google-budget";
 import { normNumber } from "@/lib/flight-number";
 import { prisma } from "@/lib/prisma";
@@ -15,16 +15,19 @@ import type { Fare, FlightProvider, LiveFlight, ProviderOutcome, SearchParams } 
 export type { Fare, LiveFlight, SearchParams, ProviderOutcome } from "./types";
 
 // Register real suppliers here as their adapters are written (e.g. tiqwaProvider).
-const REGISTRY: Record<string, FlightProvider> = {
-  mock: mockProvider,
-  serpapi: serpapiProvider,
-  airlines: airlineSitesProvider,
+const REGISTRY: Record<string, FlightProvider[]> = {
+  mock: [mockProvider],
+  serpapi: [serpapiProvider],
+  airlines: airlineProviders,
 };
 
 // Live answers are cached in Postgres per provider/route/day to protect paid quotas
 // (SerpApi free tier = 250 searches/month). They're saved for any number of travellers;
 // forParty then picks the fares that fit this search.
 const CACHE_MIN = Number(process.env.LIVE_SEARCH_CACHE_MINUTES || 360);
+
+/** e.g. "serpapi:LOS-ABV:2026-12-14" or "airlines:LOS-ABV:2026-12-14:UN". The home page reads the route and day out of it. */
+const keyOf = (p: FlightProvider, { from, to, depart }: SearchParams) => `${p.id}:${from}-${to}:${depart}${p.airline ? `:${p.airline}` : ""}`;
 
 async function cacheGet(key: string): Promise<LiveFlight[] | null> {
   try {
@@ -62,10 +65,10 @@ export function enabledProviders(): FlightProvider[] {
   const ids = [...raw.split(","), ...(/-airlines/.test(raw) ? [] : ["airlines"])]
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  return ids
-    .map((id) => REGISTRY[id])
-    .filter((p): p is FlightProvider => !!p && p.isConfigured());
+  return [...new Set(ids)].flatMap((id) => REGISTRY[id] ?? []).filter((p) => p.isConfigured());
 }
+
+const nameOf = (p: FlightProvider) => (p.airline ? `${p.id} ${p.airline}` : p.id);
 
 async function runProvider(
   p: FlightProvider,
@@ -82,11 +85,11 @@ async function runProvider(
         ctrl.signal.addEventListener("abort", () => rej(new Error(`timeout after ${timeoutMs}ms`)))
       ),
     ]);
-    return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: Date.now() - started } };
+    return { flights, outcome: { provider: nameOf(p), ok: true, count: flights.length, ms: Date.now() - started } };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    console.warn(`[flight-providers] ${p.id} failed: ${error}`);
-    return { flights: [], outcome: { provider: p.id, ok: false, count: 0, ms: Date.now() - started, error } };
+    console.warn(`[flight-providers] ${nameOf(p)} failed: ${error}`);
+    return { flights: [], outcome: { provider: nameOf(p), ok: false, count: 0, ms: Date.now() - started, error } };
   } finally {
     clearTimeout(timer);
   }
@@ -163,27 +166,23 @@ const GROUP_TIMEOUT_MS = 10_000;
  * If it doesn't answer, those flights are listed without its fare rather than with one they can't buy.
  */
 async function priceForGroup(p: FlightProvider, flights: LiveFlight[], params: SearchParams): Promise<LiveFlight[]> {
-  const { from, to, depart, pax } = params;
-  const tooFew = (f: LiveFlight) => !f.offers && f.availableSeats != null && f.availableSeats < pax;
-  const short = p.searchAirline ? [...new Set(flights.filter(tooFew).map((f) => f.airline.iata))] : [];
-  const groups = await Promise.all(short.map(async (iata) => {
-    const own = flights.filter((f) => f.airline.iata === iata), key = `${p.id}:${from}-${to}:${depart}:${iata}x${pax}`;
-    const hit = await cacheGet(key);
-    if (hit) return hit;
-    const r = await runProvider({ ...p, id: `${p.id} ${iata} x${pax}`, search: (q, signal) => p.searchAirline!(iata, q, signal) }, params, GROUP_TIMEOUT_MS);
-    if (!r.flights.length) return own.map((f) => (tooFew(f) ? { ...f, price: null, availableSeats: null } : f));
-    await cachePut(key, r.flights);
-    return r.flights;
-  }));
-  return [...flights.filter((f) => !short.includes(f.airline.iata)), ...groups.flat()];
+  const tooFew = (f: LiveFlight) => f.availableSeats != null && f.availableSeats < params.pax;
+  if (!p.searchGroup || !flights.some(tooFew)) return flights;
+  const key = `${keyOf(p, params)}x${params.pax}`;
+  const hit = await cacheGet(key);
+  if (hit) return hit;
+  const r = await runProvider({ ...p, search: p.searchGroup }, params, GROUP_TIMEOUT_MS);
+  if (!r.flights.length) return flights.map((f) => (tooFew(f) ? { ...f, price: null, availableSeats: null } : f));
+  await cachePut(key, r.flights);
+  return r.flights;
 }
 
 async function runCached(p: FlightProvider, params: SearchParams, visitor: string) {
-  const key = `${p.id}:${params.from}-${params.to}:${params.depart}`;
+  const key = keyOf(p, params);
   const hit = await cacheGet(key);
   if (hit) {
     const flights = forParty(await priceForGroup(p, hit, params), params.pax);
-    return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: 0, cached: true } };
+    return { flights, outcome: { provider: nameOf(p), ok: true, count: flights.length, ms: 0, cached: true } };
   }
   const paid = p.id === "serpapi";
   const refused = paid ? await takeGoogleSearch(params, visitor) : null;

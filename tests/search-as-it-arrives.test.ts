@@ -2,12 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveFlight } from "@/lib/flight-providers";
 
-const say = vi.hoisted(() => ({ google: vi.fn(), airlines: vi.fn(), db: vi.fn(), saved: new Map<string, unknown>() }));
+const say = vi.hoisted(() => ({ google: vi.fn(), airlines: vi.fn(), other: vi.fn(), db: vi.fn(), saved: new Map<string, unknown>() }));
 vi.mock("@/lib/flight-providers/serpapi", () => ({ serpapiProvider: { id: "serpapi", isConfigured: () => true, search: say.google } }));
-vi.mock("@/lib/flight-providers/airline-sites", () => ({ airlineSitesProvider: { id: "airlines", isConfigured: () => true, search: say.airlines } }));
+vi.mock("@/lib/flight-providers/airline-sites", () => ({ airlineProviders: [
+  { id: "airlines", airline: "UN", isConfigured: () => true, search: say.airlines }, { id: "airlines", airline: "VK", isConfigured: () => true, search: say.other },
+] }));
 vi.mock("@/lib/flight-providers/database", () => ({ databaseProvider: { id: "database", isConfigured: () => true, search: say.db }, isGoogleRow: (id: string) => id.startsWith("gf_") }));
 vi.mock("@/lib/flight-providers/google-budget", () => ({ takeGoogleSearch: async () => null, pauseGoogle: async () => {} }));
-vi.mock("@/lib/prisma", () => ({ prisma: { liveSearchCache: { findUnique: async ({ where }: { where: { key: string } }) => say.saved.get(where.key) ?? null, upsert: async () => {} } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { liveSearchCache: { findUnique: async ({ where }: { where: { key: string } }) => say.saved.get(where.key) ?? null, upsert: async ({ create }: { create: { key: string; payload: unknown } }) => { say.saved.set(create.key, create); } } } }));
 vi.stubEnv("FLIGHT_PROVIDERS", "serpapi");
 
 const { searchFlights } = await import("@/lib/flight-providers");
@@ -21,7 +23,7 @@ const after = <T,>(ms: number, v: T) => () => new Promise<T>((ok) => setTimeout(
 const numbers = (r: { flights: { flightNumber: string }[] }) => r.flights.map((x) => x.flightNumber).sort();
 
 describe("searchFlights as sources answer", () => {
-  beforeEach(() => { vi.useFakeTimers(); say.saved.clear(); say.db.mockImplementation(after(20, [f("EE100", "database", 90000)])); say.airlines.mockImplementation(after(2000, [f("UN500", "airline-sites", 100000)])); say.google.mockImplementation(after(9000, [f("P4700", "serpapi", 80000), f("UN500", "serpapi", 95000)])); });
+  beforeEach(() => { vi.useFakeTimers(); say.saved.clear(); say.other.mockReset().mockImplementation(async () => []); say.db.mockImplementation(after(20, [f("EE100", "database", 90000)])); say.airlines.mockImplementation(after(2000, [f("UN500", "airline-sites", 100000)])); say.google.mockImplementation(after(9000, [f("P4700", "serpapi", 80000), f("UN500", "serpapi", 95000)])); });
   afterEach(() => { vi.useRealTimers(); });
   const run = async () => {
     const t0 = Date.now(), early: { at: number; numbers: string[] }[] = [];
@@ -39,6 +41,24 @@ describe("searchFlights as sources answer", () => {
   it("shows Google first when the airlines are the slow ones", async () => {
     say.airlines.mockImplementation(after(12000, [f("UN500", "airline-sites", 100000)]));
     expect((await run()).early.at(-1)).toEqual({ at: 9250, numbers: ["EE100", "P4700", "UN500"] });
+  });
+  it("shows an airline as soon as it answers, however slow another one is", async () => {
+    say.other.mockImplementation(after(1000, [f("VK300", "airline-sites", 121000)])); say.airlines.mockImplementation(after(12000, [f("UN500", "airline-sites", 100000)]));
+    const { early, full } = await run();
+    expect(early).toEqual([{ at: 270, numbers: ["EE100"] }, { at: 1250, numbers: ["EE100", "VK300"] }, { at: 9250, numbers: ["EE100", "P4700", "UN500", "VK300"] }]);
+    expect(full.flights.find((x) => x.flightNumber === "UN500")?.fares).toHaveLength(2);
+  });
+  it("keeps the others' fares when one airline never answers, and asks only that one next time", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    say.other.mockImplementation(after(1000, [f("VK300", "airline-sites", 121000)])); say.airlines.mockImplementation(() => new Promise(() => {}));
+    const { full } = await run();
+    expect(full.flights.find((x) => x.flightNumber === "VK300")?.price).toBe(121000);
+    expect(full.providers.filter((x) => !x.ok).map((x) => x.provider)).toEqual(["airlines UN"]);
+    expect([...say.saved.keys()].sort()).toEqual(["airlines:LOS-ABV:2099-01-10:VK", "serpapi:LOS-ABV:2099-01-10"]);
+    for (const c of say.saved.values()) Object.assign(c as object, { expiresAt: new Date(Date.now() + 1e6) });
+    say.airlines.mockImplementation(after(500, [f("UN500", "airline-sites", 100000)]));
+    expect((await run()).full.flights.find((x) => x.flightNumber === "UN500")?.fares).toHaveLength(2);
+    expect(say.other).toHaveBeenCalledTimes(1);
   });
   it("doesn't wait for our own database", async () => {
     say.db.mockImplementation(after(5000, [f("EE100", "database", 90000)]));

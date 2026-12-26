@@ -44,11 +44,13 @@ describe("a whole search", () => {
     const ask = vi.fn(async (url: string) => { if (String(url).includes("flyvaluejet")) return Response.json({ data: { _: journeys } }); throw new Error("off"); });
     vi.stubGlobal("fetch", ask); vi.spyOn(console, "warn").mockImplementation(() => {});
     const go = (pax: number) => searchFlights({ from: "LOS", to: "ABV", depart: "2099-01-08", pax });
-    const fresh = await go(1), calls = ask.mock.calls.length, again = await go(1), four = await go(4);
-    expect(ask).toHaveBeenCalledTimes(calls); // the last two came from the saved copy
+    const asked = () => ask.mock.calls.filter(([u]) => String(u).includes("flyvaluejet")).length;
+    const fresh = await go(1), again = await go(1), four = await go(4);
+    expect(asked()).toBe(1); // the last two came from the saved copy
     expect(prices(fresh.flights)).toEqual({ VK216: [181000, 3], VK212: [121000, 9] });
     expect(again.flights.map((f) => f.price)).toEqual(fresh.flights.map((f) => f.price));
-    expect(again.providers[0].count).toBe(fresh.providers[0].count);
+    const vk = (r: typeof fresh) => r.providers.find((x) => x.provider === "airlines VK")?.count;
+    expect([vk(fresh), vk(again)]).toEqual([2, 2]);
     expect(prices(four.flights)).toEqual({ VK216: [200999, 9], VK212: [121000, 9] });
     vi.unstubAllGlobals();
   });
