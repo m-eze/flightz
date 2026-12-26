@@ -10,7 +10,7 @@ export default function Navbar() {
   const user = session?.user as { name?: string | null; email?: string | null; role?: string } | undefined;
 
   return (
-    <nav className="nf-nav" aria-label="Main">
+    <nav className={`nf-nav${user ? " in" : ""}`} aria-label="Main">
       <div className="nf-in">
         <Link href="/" aria-label="NFlightz home"><Logo /></Link>
         <div className="links">

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Gate, Notice } from "@/components/Page";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -39,48 +41,15 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-      <div className="bg-white rounded-2xl shadow-lg p-8 max-w-sm w-full">
-        <a href="/" className="text-2xl font-bold text-indigo-600 block text-center mb-6">✈️ NFlightz</a>
-        <h1 className="text-xl font-bold text-center mb-1">Create account</h1>
-        <p className="text-sm text-gray-500 text-center mb-6">Create your NFlightz account</p>
-
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 text-center">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Name</label>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder="Your name" required />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder="you@example.com" required />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              placeholder="At least 6 characters" required />
-          </div>
-          <button type="submit" disabled={loading}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold py-2.5 rounded-lg transition text-sm">
-            {loading ? "Creating account..." : "Create Account"}
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-gray-500 mt-4">
-          Already have an account?{" "}
-          <a href="/auth/login" className="text-indigo-600 hover:underline">Sign in</a>
-        </p>
-      </div>
-    </main>
+    <Gate title="Create an account" sub="It takes your name, email and a password.">
+      {error && <Notice tone="bad">{error}</Notice>}
+      <form onSubmit={handleSubmit} className="form">
+        <label><span>Name</span><input className="field" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <label><span>Email</span><input className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label><span>Password</span><input className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /><small>At least 6 characters</small></label>
+        <button type="submit" className="bk hotgo" disabled={loading}>{loading ? "Creating account" : "Create account"}</button>
+      </form>
+      <p className="swapto">Already have an account? <Link className="a" href="/auth/login">Sign in</Link></p>
+    </Gate>
   );
 }

@@ -1,33 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Loading, Notice, Page } from "@/components/Page";
+import { ON_SITE_BOOKING } from "@/lib/booking";
 
 export default function ProfilePage() {
-  const { data: session, update } = useSession();
-  const router = useRouter();
-  const [name, setName] = useState(session?.user?.name || "");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-
-  if (!session) {
-    return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-xl border p-8 text-center max-w-md">
-          <p className="text-lg font-semibold mb-2">Not logged in</p>
-          <button onClick={() => router.push("/auth/login")} className="text-indigo-600 hover:underline">Sign in</button>
-        </div>
-      </main>
-    );
+  const { data: session, status } = useSession();
+  if (status === "loading" && !session) return <Page title="My profile"><Loading what="profile" /></Page>;
+  if (!session?.user) {
+    return <Page title="My profile"><div className="empty"><h2>You&apos;re signed out</h2><p>Sign in to see your profile.</p><Link className="bk" href="/auth/login">Sign in</Link></div></Page>;
   }
+  // The form mounts once the account is known, so the name starts filled in.
+  return <Profile />;
+}
 
-  const user = session.user as any;
+function Profile() {
+  const { data: session, update } = useSession();
+  const user = session?.user as { name?: string | null; email?: string | null; role?: string } | undefined;
+  const [name, setName] = useState(user?.name || "");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMessage("");
+    setMessage(null);
     try {
       const res = await fetch("/api/user/profile", {
         method: "PUT",
@@ -35,70 +34,33 @@ export default function ProfilePage() {
         body: JSON.stringify({ name }),
       });
       const data = await res.json();
-      if (data.error) {
-        setMessage(data.error);
-      } else {
-        await update({ ...session, user: { ...session.user, name } });
-        setMessage("Profile updated!");
+      if (data.error) setMessage({ ok: false, text: data.error });
+      else {
+        await update({ ...session, user: { ...session?.user, name } });
+        setMessage({ ok: true, text: "Your name is saved." });
       }
     } catch {
-      setMessage("Failed to update profile");
+      setMessage({ ok: false, text: "We couldn't save that. Try again." });
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="max-w-2xl mx-auto px-6 py-12">
-        <h1 className="text-2xl font-bold mb-2">My Profile</h1>
-        <p className="text-gray-500 mb-8">Manage your account details</p>
-
-        {message && (
-          <div className={`mb-4 p-3 rounded-lg text-sm ${message.includes("updated") ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
-            {message}
-          </div>
-        )}
-
-        <form onSubmit={handleSave} className="bg-white rounded-xl border border-gray-200 p-6 mb-6">
-          <h2 className="font-semibold mb-4">Account Details</h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-500">Email</label>
-              <input type="email" value={session.user?.email || ""} disabled
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500" />
-              <p className="text-xs text-gray-400 mt-1">Email cannot be changed</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Name</label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1 text-gray-500">Role</label>
-              <input type="text" value={user.role || "user"} disabled
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500 capitalize" />
-            </div>
-          </div>
-          <div className="mt-6 pt-4 border-t border-gray-100">
-            <button type="submit" disabled={saving}
-              className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-semibold px-6 py-2.5 rounded-lg transition text-sm">
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
-        </form>
-
-        {/* Quick links */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="font-semibold mb-3">Quick Links</h2>
-          <div className="space-y-2">
-            <button onClick={() => router.push("/dashboard")} className="block text-sm text-indigo-600 hover:underline">📋 My Bookings</button>
-            {user.role === "admin" && (
-              <button onClick={() => router.push("/admin")} className="block text-sm text-indigo-600 hover:underline">🛡️ Admin Panel</button>
-            )}
-          </div>
+    <Page title="My profile" sub={user?.email}>
+      {message && <Notice tone={message.ok ? "good" : "bad"}>{message.text}</Notice>}
+      <form onSubmit={handleSave} className="panel slim form">
+        <label><span>Name</span><input className="field" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label><span>Email</span><input className="field" type="email" value={user?.email || ""} disabled /><small>You can&apos;t change your email.</small></label>
+        <label><span>Account type</span><input className="field" value={user?.role === "admin" ? "Admin" : "Traveller"} disabled /></label>
+        <div className="acts"><button type="submit" className="bk" disabled={saving}>{saving ? "Saving" : "Save name"}</button></div>
+      </form>
+      {(ON_SITE_BOOKING || user?.role === "admin") && (
+        <div className="acts">
+          {ON_SITE_BOOKING && <Link className="bk quiet" href="/dashboard">My bookings</Link>}
+          {user?.role === "admin" && <Link className="bk quiet" href="/admin">Admin</Link>}
         </div>
-      </div>
-    </main>
+      )}
+    </Page>
   );
 }

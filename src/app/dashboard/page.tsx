@@ -1,225 +1,66 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { formatPrice, formatDuration, formatTime, formatDate } from "@/lib/utils";
-import AirlineLogo from "@/components/AirlineLogo";
-
-interface LegInfo {
-  legType: string;
-  legOrder: number;
-  flight: {
-    flightNumber: string;
-    departureTime: string;
-    arrivalTime: string;
-    duration: number;
-    airline: { name: string; logo: string | null };
-    origin: { code: string; city: string };
-    destination: { code: string; city: string };
-  };
-}
+import { bookingState, FlightLine, Loading, Notice, Page, Tag, TRIP_NAMES, type FlightLineInfo } from "@/components/Page";
+import { dayLabel, lagosDay, naira } from "@/lib/trip";
 
 interface BookingItem {
-  id: string;
-  bookingReference: string;
-  passengerName: string;
-  passengerEmail: string;
-  passengers: number;
-  totalPrice: number;
-  status: string;
-  paymentStatus: string;
-  tripType: string;
-  createdAt: string;
-  legs: LegInfo[];
-  flight: LegInfo["flight"] | null;
+  id: string; bookingReference: string; passengerName: string; passengers: number;
+  totalPrice: number; status: string; paymentStatus: string; tripType: string; createdAt: string;
+  legs: { legType: string; legOrder: number; flight: FlightLineInfo }[];
+  flight: FlightLineInfo | null;
 }
 
-const tripIcons: Record<string, string> = { oneway: "→", return: "⇄", multistop: "↗" };
-
-const statusStyle: Record<string, string> = {
-  cancelled: "bg-red-50 text-red-700 border-red-200",
-  paid: "bg-green-50 text-green-700 border-green-200",
-  pending: "bg-yellow-50 text-yellow-700 border-yellow-200",
-  unpaid: "bg-yellow-50 text-yellow-700 border-yellow-200",
-};
-
 export default function DashboardPage() {
-  const router = useRouter();
-  const [bookings, setBookings] = useState<BookingItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchRef, setSearchRef] = useState("");
-  const [error, setError] = useState("");
+  const [typed, setTyped] = useState("");
+  const [ref, setRef] = useState("");
+  const [found, setFound] = useState<{ ref: string; bookings: BookingItem[]; error: string } | null>(null);
+  const loading = found?.ref !== ref;
 
-  const fetchBookings = async (ref?: string) => {
-    setLoading(true);
-    setError("");
-    try {
-      const url = ref ? `/api/bookings?ref=${ref}` : "/api/bookings";
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.error) setError(data.error);
-      else setBookings(Array.isArray(data) ? data : []);
-    } catch {
-      setError("Failed to load bookings");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchBookings(); }, []);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchBookings(searchRef);
-  };
-
-  const getStatus = (b: BookingItem) => {
-    if (b.status === "cancelled") return "Cancelled";
-    if (b.paymentStatus === "paid") return "Paid";
-    return "Unpaid";
-  };
-
-  const statusClass = (b: BookingItem) => {
-    if (b.status === "cancelled") return statusStyle.cancelled;
-    if (b.paymentStatus === "paid") return statusStyle.paid;
-    return statusStyle.unpaid;
-  };
+  useEffect(() => {
+    let stale = false;
+    const done = (bookings: BookingItem[], error = "") => { if (!stale) setFound({ ref, bookings, error }); };
+    fetch(ref ? `/api/bookings?ref=${encodeURIComponent(ref)}` : "/api/bookings")
+      .then((r) => r.json())
+      // A reference search answers with one booking, or "Booking not found".
+      .then((data) => done(Array.isArray(data) ? data : data.id ? [data] : [], ref && data.error === "Booking not found" ? "" : data.error))
+      .catch(() => done([], "We couldn't load your bookings. Reload the page to try again."));
+    return () => { stale = true; };
+  }, [ref]);
 
   return (
-    <main className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold">My Bookings</h1>
-            <p className="text-sm text-gray-500 mt-1">View and manage your flight bookings</p>
+    <Page title="My bookings" sub="Trips you booked on NFlightz.">
+      <form className="acts" onSubmit={(e) => { e.preventDefault(); setRef(typed.trim()); }}>
+        <input className="field wide" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Booking reference" placeholder="Reference, like NFL-ABC123" />
+        <button type="submit" className="bk">Find booking</button>
+        {ref && <button type="button" className="bk quiet" onClick={() => { setTyped(""); setRef(""); }}>Show all</button>}
+      </form>
+
+      {loading ? <Loading what="bookings" />
+        : found.error ? <Notice tone="bad">{found.error}</Notice>
+        : !found.bookings.length ? (
+          <div className="empty">
+            <h2>{ref ? "No booking with that reference" : "No bookings yet"}</h2>
+            <p>{ref ? "Check the reference and try again." : "Flights you book on an airline's website stay with that airline, so they don't show here."}</p>
+            <Link className="bk" href="/">Search flights</Link>
           </div>
-        </div>
-
-        <form onSubmit={handleSearch} className="flex gap-3 mb-8">
-          <input
-            type="text"
-            value={searchRef}
-            onChange={(e) => setSearchRef(e.target.value)}
-            placeholder="Search by reference (e.g. NFL-ABC123)"
-            className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
-          />
-          <button type="submit" className="bg-indigo-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
-            Search
-          </button>
-          {searchRef && (
-            <button type="button" onClick={() => { setSearchRef(""); fetchBookings(); }} className="text-sm text-gray-500 hover:underline px-2">
-              Clear
-            </button>
-          )}
-        </form>
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 text-red-600 text-sm">{error}</div>
-        )}
-
-        {loading ? (
-          <div className="text-center py-16">
-            <div className="animate-spin inline-block w-6 h-6 border-4 border-indigo-200 border-t-indigo-600 rounded-full" />
-          </div>
-        ) : bookings.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-200 p-16 text-center">
-            <div className="text-4xl mb-3">📋</div>
-            <h3 className="text-lg font-semibold mb-2">No bookings found</h3>
-            <p className="text-gray-500 mb-4 text-sm">
-              {searchRef ? "No booking matches this reference" : "You haven't made any bookings yet"}
-            </p>
-            <button onClick={() => router.push("/")} className="text-indigo-600 hover:underline text-sm font-medium">
-              Search flights →
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {bookings.map((b) => (
-              <div key={b.id} className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-md transition">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-bold bg-gray-50 px-2.5 py-1 rounded">{b.bookingReference}</span>
-                    <span className="text-xs text-gray-400">{tripIcons[b.tripType] || "→"} {b.tripType}</span>
-                    <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusClass(b)}`}>
-                      {getStatus(b)}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-indigo-600">{formatPrice(b.totalPrice)}</p>
-                  </div>
-                </div>
-
-                {/* Flight legs */}
-                <div className="space-y-2 mb-3">
-                  {b.legs && b.legs.length > 0 ? (
-                    b.legs.map((leg, i) => {
-                      const f = leg.flight;
-                      return (
-                        <div key={i} className="bg-gray-50 rounded-lg p-3 flex items-center gap-4">
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
-                            leg.legType === "outbound" ? "bg-indigo-100 text-indigo-700" :
-                            leg.legType === "return" || leg.legType === "inbound" ? "bg-amber-100 text-amber-700" :
-                            "bg-green-100 text-green-700"
-                          }`}>
-                            {leg.legType}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <AirlineLogo logo={f.airline.logo} name={f.airline.name} className="h-5 w-10" />
-                            <span className="text-xs font-medium">{f.airline.name}</span>
-                            <span className="text-xs text-gray-400">{f.flightNumber}</span>
-                          </div>
-                          <div className="flex-1 flex items-center justify-center gap-2">
-                            <span className="text-sm font-bold">{formatTime(f.departureTime)}</span>
-                            <span className="text-xs text-gray-400">{f.origin.code}</span>
-                            <div className="w-6 h-px bg-gray-300" />
-                            <svg className="w-3 h-3 text-indigo-400" fill="currentColor" viewBox="0 0 20 20">
-                              <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                            </svg>
-                            <div className="w-6 h-px bg-gray-300" />
-                            <span className="text-xs text-gray-400">{f.destination.code}</span>
-                            <span className="text-sm font-bold">{formatTime(f.arrivalTime)}</span>
-                          </div>
-                          <span className="text-xs text-gray-400">{formatDate(f.departureTime)}</span>
-                        </div>
-                      );
-                    })
-                  ) : b.flight ? (
-                    <div className="bg-gray-50 rounded-lg p-3 flex items-center gap-4">
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase bg-indigo-100 text-indigo-700">
-                        flight
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <AirlineLogo logo={b.flight.airline.logo} name={b.flight.airline.name} className="h-5 w-10" />
-                        <span className="text-xs font-medium">{b.flight.airline.name}</span>
-                        <span className="text-xs text-gray-400">{b.flight.flightNumber}</span>
-                      </div>
-                      <div className="flex-1 flex items-center justify-center gap-2">
-                        <span className="text-sm font-bold">{formatTime(b.flight.departureTime)}</span>
-                        <span className="text-xs text-gray-400">{b.flight.origin.code}</span>
-                        <div className="w-6 h-px bg-gray-300" />
-                        <svg className="w-3 h-3 text-indigo-400" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                        </svg>
-                        <div className="w-6 h-px bg-gray-300" />
-                        <span className="text-xs text-gray-400">{b.flight.destination.code}</span>
-                        <span className="text-sm font-bold">{formatTime(b.flight.arrivalTime)}</span>
-                      </div>
-                      <span className="text-xs text-gray-400">{formatDate(b.flight.departureTime)}</span>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
-                  <span>{b.passengerName} · {b.passengers} pax · Booked {formatDate(b.createdAt)}</span>
-                  <button onClick={() => router.push(`/dashboard/${b.id}`)} className="text-indigo-600 hover:underline font-medium">
-                    View →
-                  </button>
-                </div>
+        ) : found.bookings.map((b) => {
+          const state = bookingState(b);
+          return (
+            <article key={b.id} className="panel" aria-label={`Booking ${b.bookingReference}`}>
+              <div className="topline">
+                <span><b>{b.bookingReference}</b><Tag tone={state.tone}>{state.label}</Tag><span className="meta">{TRIP_NAMES[b.tripType] ?? b.tripType}</span></span>
+                <b className="num">{naira(b.totalPrice)}</b>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+              {b.legs?.length ? b.legs.map((l, i) => <FlightLine key={i} flight={l.flight} leg={b.legs.length > 1 ? l.legType : undefined} />) : b.flight && <FlightLine flight={b.flight} />}
+              <div className="topline">
+                <span className="meta">{b.passengerName}, {b.passengers} traveller{b.passengers > 1 ? "s" : ""}. Booked {dayLabel(lagosDay(b.createdAt))}</span>
+                <Link className="bk quiet" href={`/dashboard/${b.id}`} aria-label={`View booking ${b.bookingReference}`}>View booking</Link>
+              </div>
+            </article>
+          );
+        })}
+    </Page>
   );
 }

@@ -7,7 +7,7 @@ export default function Logo() {
         <circle cx="15" cy="15" r="15" fill="#ff4f2b" />
         <path d="M6 17l5-1 3-8 2.4.3 0 7 6-1.2c2-.3 2.6 1.8.7 2.4L8 20z" fill="#fff" />
       </svg>
-      NFlightz
+      <span>NFlightz</span>
     </span>
   );
 }
