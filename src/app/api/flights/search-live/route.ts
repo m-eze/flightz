@@ -2,7 +2,7 @@
 // Live flight search across configured suppliers (FLIGHT_PROVIDERS), falling back
 // to our own database. Supplier logic lives in src/lib/flight-providers/.
 // Query: from, to, depart (YYYY-MM-DD), pax, sort (price|duration|departure), airline (Airline.id)
-// stream=1 answers with one JSON object per line: first, if Google is slow, the flights found so far
+// stream=1 answers with one JSON object per line: the flights found so far each time a source answers
 // ("partial": true), then the full answer.
 
 import { NextRequest, NextResponse } from "next/server";
@@ -77,13 +77,13 @@ export async function GET(req: NextRequest) {
     const lines = new ReadableStream<Uint8Array>({
       async start(out) {
         const send = (o: object) => { try { out.enqueue(new TextEncoder().encode(JSON.stringify(o) + "\n")); } catch { /* the visitor left */ } };
-        let first = Promise.resolve();
+        let sent = Promise.resolve();
         try {
           const result = await searchFlights({ from, to, depart, pax }, visitor, (early) => {
-            first = finish(early).then((r) => send({ ...r, partial: true })).catch((e) => console.warn("Early results", e));
+            sent = sent.then(() => finish(early)).then((r) => send({ ...r, partial: true })).catch((e) => console.warn("Early results", e));
           });
           const full = await finish(result);
-          await first; // the early lines must never follow the full answer
+          await sent; // the early lines must never follow the full answer
           send(full);
         } catch (error) {
           console.error("Search error:", error);

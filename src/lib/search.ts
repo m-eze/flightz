@@ -12,7 +12,7 @@ export interface Flight {
 }
 /**
  * unsure: nothing found, but a source didn't answer, so we can't say there are no flights.
- * pending: a first look; more flights and fares are on their way.
+ * pending: what's been found so far; more flights and fares are on their way.
  */
 export interface LegResult { flights: Flight[]; live: boolean; failed: boolean; unsure?: boolean; pending?: boolean }
 
@@ -25,7 +25,7 @@ export function keepIds(before: Flight[], after: Flight[]): Flight[] {
 
 type Answer = { error?: string; partial?: boolean; flights?: Flight[]; source?: string; providers?: { ok: boolean }[] };
 
-/** onEarly gets the airlines' and stored flights if Google is still answering. */
+/** onEarly gets the flights found so far, each time another source answers. */
 export async function searchLeg(leg: { from: string; to: string; date: string }, pax: number, signal: AbortSignal, onEarly?: (r: LegResult) => void): Promise<LegResult> {
   let early: LegResult | null = null;
   const read = (line: string): LegResult => {

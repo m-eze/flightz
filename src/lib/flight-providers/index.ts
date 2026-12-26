@@ -162,8 +162,9 @@ async function runCached(p: FlightProvider, params: SearchParams, visitor: strin
 
 type Found = Awaited<ReturnType<typeof runProvider>>;
 
-/** Live answers plus our stored flights -> one list. */
-function combine(results: Found[], db: Found) {
+/** Live answers plus our stored flights (null = not in yet) -> one list. */
+function combine(results: Found[], db: Found | null) {
+  const own = db?.flights ?? [];
   let flights = results.flatMap((r) => r.flights);
   const source = flights.length ? "live" : "database";
   // Our own DB is the safety net (generous timeout for Neon cold starts). When live
@@ -171,44 +172,40 @@ function combine(results: Found[], db: Found) {
   // real timetable (e.g. Enugu Air, absent from Google Flights); other airlines' DB
   // rows are synthetic and must not be mixed with real fares.
   if (!flights.length) {
-    flights = dedupe(db.flights);
+    flights = dedupe(own);
   } else {
     // Timetable airlines' DB rows are real flights (often bookable here); merge them in.
     // Flights stored from Google fill in when Google itself gave no answer (e.g. quota used up).
     const googleLive = flights.some((f) => f.source === "serpapi");
-    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) || (!googleLive && isGoogleRow(f.id)));
+    const real = own.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) || (!googleLive && isGoogleRow(f.id)));
     flights = dedupe([...flights, ...real]);
   }
-  return { flights, total: flights.length, source, providers: [...results, db].map((r) => r.outcome) };
+  return { flights, total: flights.length, source, providers: [...results, ...(db ? [db] : [])].map((r) => r.outcome) };
 }
 export type SearchResult = ReturnType<typeof combine>;
 
-const EARLY_MS = 4000; // how long the first look waits for the airlines' sites
-const GRACE_MS = 250; // a saved Google answer arrives within this, so there's no need for a first look
+const GATHER_MS = 250; // sources answering this close together share one update; saved answers need none
 
 /**
  * visitor: whose share of the Google searches this uses (an IP address, held in memory only).
- * onEarly: called at most once, with the flights found so far, if Google is still answering by then.
+ * onEarly: called with the flights found so far each time a source adds some, until all have answered.
  */
 export async function searchFlights(params: SearchParams, visitor = "unknown", onEarly?: (r: SearchResult) => void): Promise<SearchResult> {
+  const live: Found[] = []; // in the order they answer
+  let stored: Found | null = null, finished = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const arrived = (r: Found) => {
+    if (!onEarly || !r.flights.length) return;
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      if (!finished) onEarly(combine([...live], stored));
+    }, GATHER_MS);
+  };
   // The DB query runs in parallel with the live suppliers.
-  const db = runProvider(databaseProvider, params, 25_000);
-  const done: Found[] = []; // in the order they answer
-  const asked = enabledProviders().map((p) => {
-    const answer = p.id === "mock" ? runProvider(p, params) : runCached(p, params, visitor);
-    return { id: p.id, answer: answer.then((r) => { done.push(r); return r; }) };
-  });
-  const all = Promise.all(asked.map((a) => a.answer));
-
-  if (onEarly) {
-    const others = Promise.all(asked.filter((a) => a.id !== "serpapi").map((a) => a.answer));
-    const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
-    const enough = Promise.race([others.then(() => wait(GRACE_MS)), wait(EARLY_MS)]);
-    const stored = await Promise.race([Promise.all([enough, db]).then(([, d]) => d), Promise.all([all, db]).then(() => null)]);
-    if (stored && done.length < asked.length) {
-      const early = combine(done, stored);
-      if (early.flights.length) onEarly(early);
-    }
-  }
-  return combine(await all, await db);
+  const db = runProvider(databaseProvider, params, 25_000).then((r) => { stored = r; arrived(r); return r; });
+  const all = Promise.all(enabledProviders().map((p) =>
+    (p.id === "mock" ? runProvider(p, params) : runCached(p, params, visitor)).then((r) => { live.push(r); arrived(r); return r; })));
+  const [results, own] = await Promise.all([all, db]);
+  finished = true;
+  clearTimeout(timer);
+  return combine(results, own);
 }

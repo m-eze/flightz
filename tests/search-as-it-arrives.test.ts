@@ -1,4 +1,4 @@
-// The first look: airlines' and stored flights while Google is still answering.
+// Flights show as each source answers: stored ones, then the airlines', then Google's.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveFlight } from "@/lib/flight-providers";
 
@@ -20,7 +20,7 @@ const f = (flightNumber: string, source: string, price: number | null, id = `${s
 const after = <T,>(ms: number, v: T) => () => new Promise<T>((ok) => setTimeout(ok, ms, v));
 const numbers = (r: { flights: { flightNumber: string }[] }) => r.flights.map((x) => x.flightNumber).sort();
 
-describe("searchFlights with a first look", () => {
+describe("searchFlights as sources answer", () => {
   beforeEach(() => { vi.useFakeTimers(); say.saved.clear(); say.db.mockImplementation(after(20, [f("EE100", "database", 90000)])); say.airlines.mockImplementation(after(2000, [f("UN500", "airline-sites", 100000)])); say.google.mockImplementation(after(9000, [f("P4700", "serpapi", 80000), f("UN500", "serpapi", 95000)])); });
   afterEach(() => { vi.useRealTimers(); });
   const run = async () => {
@@ -30,29 +30,35 @@ describe("searchFlights with a first look", () => {
     return { early, full: await p };
   };
 
-  it("shows the airlines once they answer, then adds Google", async () => {
+  it("shows stored flights at once, then the airlines', then everything", async () => {
     const { early, full } = await run();
-    expect(early).toEqual([{ at: 2250, numbers: ["EE100", "UN500"] }]);
+    expect(early).toEqual([{ at: 270, numbers: ["EE100"] }, { at: 2250, numbers: ["EE100", "UN500"] }]);
     expect(numbers(full)).toEqual(["EE100", "P4700", "UN500"]);
     expect(full.flights.find((x) => x.flightNumber === "UN500")?.fares).toHaveLength(2);
   });
-  it("doesn't wait more than 4 seconds for a slow airline site", async () => {
-    say.airlines.mockImplementation(after(8000, [f("UN500", "airline-sites", 100000)]));
-    const { early, full } = await run();
-    expect(early).toEqual([{ at: 4000, numbers: ["EE100"] }]);
-    expect(numbers(full)).toEqual(["EE100", "P4700", "UN500"]);
+  it("shows Google first when the airlines are the slow ones", async () => {
+    say.airlines.mockImplementation(after(12000, [f("UN500", "airline-sites", 100000)]));
+    expect((await run()).early.at(-1)).toEqual({ at: 9250, numbers: ["EE100", "P4700", "UN500"] });
   });
-  it("skips the first look when Google is quick, or there's nothing to show yet", async () => {
-    say.google.mockImplementation(after(1000, [f("P4700", "serpapi", 80000)]));
+  it("doesn't wait for our own database", async () => {
+    say.db.mockImplementation(after(5000, [f("EE100", "database", 90000)]));
+    expect((await run()).early).toEqual([{ at: 2250, numbers: ["UN500"] }, { at: 5250, numbers: ["EE100", "UN500"] }]);
+  });
+  it("sends one full answer, and no updates, when everything is quick", async () => {
+    say.google.mockImplementation(after(100, [f("P4700", "serpapi", 80000)])); say.airlines.mockImplementation(after(50, [f("UN500", "airline-sites", 1)]));
     expect((await run()).early).toEqual([]);
-    say.google.mockImplementation(after(9000, [f("P4700", "serpapi", 80000)])); say.airlines.mockImplementation(after(500, [])); say.db.mockImplementation(after(20, []));
+  });
+  it("sends no update for a source that found nothing", async () => {
+    say.airlines.mockImplementation(after(500, []));
+    expect((await run()).early).toHaveLength(1);
+    say.db.mockImplementation(after(20, []));
     expect((await run()).early).toEqual([]);
   });
   it("still gives a full answer when Google fails", async () => {
     say.google.mockImplementation(() => new Promise((_, no) => setTimeout(no, 6000, new Error("down"))));
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { early, full } = await run();
-    expect(early).toHaveLength(1);
+    expect(early).toHaveLength(2);
     expect(numbers(full)).toEqual(["EE100", "UN500"]);
     expect(full.providers.find((x) => x.provider === "serpapi")?.ok).toBe(false);
   });
@@ -73,6 +79,14 @@ describe("the browser's side", () => {
     expect(seen).toEqual([expect.objectContaining({ pending: true, flights: early.flights })]);
     expect(res.pending).toBeUndefined();
     expect(res.flights.map((x) => x.id)).toEqual(["gf_1", "serpapi-P4700"]);
+  });
+  it("keeps an id through several updates", async () => {
+    const one = { ...early, flights: [f("UN504", "database", 1, "gf_1")] }, two = { ...early, flights: [f("UN504", "airline-sites", 1, "site-1"), f("VK300", "airline-sites", 1, "site-2")] };
+    const three = { ...full, flights: [f("VK300", "serpapi", 1, "serpapi-2"), f("UN504", "serpapi", 1, "serpapi-1")] };
+    answer([one, two, three].map((x) => JSON.stringify(x) + "\n").join(""));
+    const { seen, res } = await go();
+    expect(seen).toHaveLength(2);
+    expect(res.flights.map((x) => x.id)).toEqual(["site-2", "gf_1"]);
   });
   it("keeps the first look if the connection drops, and says not everyone was reached", async () => {
     answer(JSON.stringify(early) + "\n" + JSON.stringify(full).slice(0, 40));
