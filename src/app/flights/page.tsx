@@ -7,10 +7,13 @@ import { Fare } from "@/components/Fare";
 import HandOff from "@/components/HandOff";
 import { Hem, PLANE } from "@/components/Logo";
 import SiteFooter from "@/components/SiteFooter";
+import TripPlan from "@/components/TripPlan";
 import TripSearch from "@/components/TripSearch";
 import { count } from "@/lib/count";
+import { normNumber } from "@/lib/flight-number";
 import { dealsFor, type Deal } from "@/lib/deals";
 import { cityName } from "@/lib/nigeria";
+import { keepPicks, pickedFlight, readPicks, withPicks, type Picks } from "@/lib/picks";
 import { searchLeg, type Flight, type LegResult } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
 import { addDays, dayLabel, lagosToday, legsOf, lagosDay, longDay, parseQuery, queryToUrl, withLegDate, type Query } from "@/lib/trip";
@@ -36,12 +39,23 @@ function Flights() {
   const [found, setFound] = useState<{ key: string; legs: Record<number, LegResult> } | null>(null);
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState<Query | null>(null); // open search form
-  const [booking, setBooking] = useState<Flight | null>(null);
+  const [booking, setBooking] = useState<{ flight: Flight; leg: number } | null>(null);
+  const plan = useRef<HTMLElement>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const counted = useRef<string[]>([]); // flights already in our search totals
   const key = `${search}#${tries}`;
   const results = found?.key === key ? found.legs : null;
   const at = Math.min(active, Math.max(legs.length - 1, 0)), leg = legs[at], result = results?.[at];
+
+  const picks = useMemo(() => readPicks(new URLSearchParams(url), legs.length), [url, legs]);
+  const chosen = legs.map((_, i) => pickedFlight(results?.[i]?.flights, picks[i]));
+  const setPicks = (next: Picks) => window.history.replaceState(null, "", withPicks(`/flights?${url}`, next));
+  const openLeg = (i: number) => { setActive(i); plan.current?.focus({ preventScroll: true }); scrollTo({ top: 0 }); };
+  const choose = (f: Flight) => {
+    setPicks(picks.map((p, i) => (i === at ? normNumber(f.flightNumber) : p)));
+    const open = legs.map((_, i) => i).filter((i) => i !== at && !chosen[i]);
+    openLeg(open.find((i) => i > at) ?? open[0] ?? at);
+  };
 
   useEffect(() => {
     if (!search) return;
@@ -72,12 +86,13 @@ function Flights() {
   const go = (q: Query, keepLeg = false) => {
     setDraft(null); setBooking(null);
     if (!keepLeg) setActive(0);
-    router.push(queryToUrl(q), { scroll: false });
+    router.push(withPicks(queryToUrl(q), keepPicks(legs, picks, legsOf(q))), { scroll: false });
   };
   const moveTo = (date: string) => query && go(withLegDate(query, at, date), true);
 
   const form = draft ?? (query ? null : blank(new URLSearchParams(url)));
-  const nextLeg = at + 1 < legs.length ? { label: `Next, choose ${legs[at + 1].label}`, go: () => { setBooking(null); setActive(at + 1); scrollTo({ top: 0 }); } } : null;
+  const after = booking ? chosen.findIndex((f, i) => i > booking.leg && f) : -1;
+  const nextLeg = after > 0 ? { label: `Next, book ${legs[after].label}`, go: () => setBooking({ flight: chosen[after]!, leg: after }) } : null;
   const cities = query ? (query.trip === "multistop" ? [query.legs[0].from, query.legs.at(-1)!.to] : [query.from, query.to]) : null;
 
   return (
@@ -114,6 +129,12 @@ function Flights() {
         <Hem onPage />
       </header>
 
+      {legs.length > 1 && (
+        <div className="nf-in">
+          <TripPlan ref={plan} legs={legs} picks={picks} flights={chosen} loading={legs.map((_, i) => !results?.[i] || !!results[i].pending)} at={at} pax={query!.pax}
+            onOpen={openLeg} onDrop={(i) => { setPicks(picks.map((p, j) => (j === i ? null : p))); openLeg(i); }} onBook={(i) => setBooking({ flight: chosen[i]!, leg: i })} />
+        </div>
+      )}
       {leg && (
         <div className="nf-in" key={`${key}#${at}`}>
           {!result ? <Waiting />
@@ -121,10 +142,11 @@ function Flights() {
             : result.failed ? <Empty title="We couldn't load flights" body="Something went wrong on our side. Your search is still here." action="Try again" onAction={() => setTries(tries + 1)} />
             : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines' sites didn't answer, so there may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
             : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We found nothing from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
-            : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pending={!!result.pending} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
+            : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pending={!!result.pending} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} choosing={legs.length > 1} chosen={chosen[at]?.id ?? null}
+                onBook={legs.length > 1 ? choose : (f) => setBooking({ flight: f, leg: at })} />}
         </div>
       )}
-      {booking && <HandOff flight={booking} deals={dealsOn(booking)} pax={query!.pax} next={nextLeg} onClose={() => setBooking(null)} />}
+      {booking && <HandOff key={booking.leg} flight={booking.flight} deals={dealsOn(booking.flight)} pax={query!.pax} next={nextLeg} onClose={() => setBooking(null)} />}
       <SiteFooter />
     </main>
   );

@@ -27,8 +27,8 @@ const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
 const FIRST = 12; // tickets shown before "Show all"
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function DayFlights({ flights, dealsOn, live, pending, pax, start, onBook }: {
-  flights: Flight[]; dealsOn: (f: Flight) => Deal[]; live: boolean; pending: boolean; pax: number; start: string | null; onBook: (f: Flight) => void;
+export default function DayFlights({ flights, dealsOn, live, pending, pax, start, choosing, chosen: mine, onBook }: {
+  flights: Flight[]; dealsOn: (f: Flight) => Deal[]; live: boolean; pending: boolean; pax: number; start: string | null; choosing: boolean; chosen: string | null; onBook: (f: Flight) => void;
 }) {
   const [part, setPart] = useState<Part>("");
   const [sure, setSure] = useState(false);
@@ -107,7 +107,7 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
       <ul className="tix">
         {shown.map((r) => (
           <li key={r.f.id}>
-            <Ticket row={r} on={r.f.id === picked} pax={pax} deals={dealsOn(r.f)} onBook={() => onBook(r.f)}
+            <Ticket row={r} on={r.f.id === picked} choosing={choosing} mine={r.f.id === mine} pax={pax} deals={dealsOn(r.f)} onBook={() => onBook(r.f)}
               tag={r === best ? "Lowest confirmed" : r === estimate && (!best || r.fare.price < best.fare.price) ? "Lowest estimate" : null} />
           </li>
         ))}
@@ -121,7 +121,7 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
             {bare.map((f) => (
               <li key={f.id}>
                 <span><b className="num">{clock(f.departureTime)}</b> {f.airline.name} {f.flightNumber}{dealsOn(f).length > 0 && <DealLabel deals={dealsOn(f)} route={`${f.origin.code}-${f.destination.code}`} />}</span>
-                <button type="button" className="bk quiet" onClick={() => onBook(f)} aria-label={`Check ${f.flightNumber} with ${f.airlineUrl ? "the airline" : "Google Flights"}`}>{f.airlineUrl ? "Check with airline" : "Check on Google"}</button>
+                <button type="button" className="bk quiet" onClick={() => onBook(f)} aria-pressed={choosing ? f.id === mine : undefined} aria-label={choosing ? `Choose ${f.flightNumber}` : `Check ${f.flightNumber} with ${f.airlineUrl ? "the airline" : "Google Flights"}`}>{choosing ? (f.id === mine ? "Chosen" : "Choose") : f.airlineUrl ? "Check with airline" : "Check on Google"}</button>
               </li>
             ))}
           </ul>
@@ -131,10 +131,10 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
   );
 }
 
-function Ticket({ row: { f, fare }, on, tag, pax, deals, onBook }: { row: Row; on: boolean; tag: string | null; pax: number; deals: Deal[]; onBook: () => void }) {
+function Ticket({ row: { f, fare }, on, choosing, mine, tag, pax, deals, onBook }: { row: Row; on: boolean; choosing: boolean; mine: boolean; tag: string | null; pax: number; deals: Deal[]; onBook: () => void }) {
   const when = fare.checkedAt ? `checked ${dayLabel(fare.checkedAt.slice(0, 10), { day: "numeric", month: "short" })}` : "live";
   return (
-    <article className={`tk${on ? " on" : ""}`} id={`t-${f.id}`} aria-label={`${f.airline.name} ${f.flightNumber}, ${clock(f.departureTime)}`}>
+    <article className={`tk${on || mine ? " on" : ""}`} id={`t-${f.id}`} aria-label={`${f.airline.name} ${f.flightNumber}, ${clock(f.departureTime)}`}>
       <div className="a">
         <div className="who">
           <div className="tile"><AirlineLogo logo={f.airline.logo} name={f.airline.name} code={f.airline.iata} className="h-full max-h-11 w-full" /></div>
@@ -157,7 +157,8 @@ function Ticket({ row: { f, fare }, on, tag, pax, deals, onBook }: { row: Row; o
           </p>
           {deals.length > 0 && <DealLabel deals={deals} route={`${f.origin.code}-${f.destination.code}`} />}
         </div>
-        {f.bookable ? <Link className="bk" href={`/flights/${f.id}/book?pax=${pax}`}>Book</Link>
+        {choosing ? <button type="button" className={`bk${mine ? " quiet" : ""}`} aria-pressed={mine} onClick={onBook} aria-label={`Choose ${f.flightNumber}`}>{mine ? "Chosen" : "Choose"}</button>
+          : f.bookable ? <Link className="bk" href={`/flights/${f.id}/book?pax=${pax}`}>Book</Link>
           : <button type="button" className="bk" onClick={onBook} aria-label={`Book ${f.flightNumber}`}>Book</button>}
       </div>
     </article>
