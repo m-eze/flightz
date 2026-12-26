@@ -23,7 +23,6 @@ export const PLANS: PlanConfig[] = [
     features: [
       "Unlimited flight searches",
       "Price drop alerts",
-      "Reliability scores",
       "Priority support",
       "No booking fees",
     ],
@@ -39,7 +38,6 @@ export const PLANS: PlanConfig[] = [
     features: [
       "Unlimited flight searches",
       "Price drop alerts",
-      "Reliability scores",
       "Priority support",
       "No booking fees",
       "Multi-city search",
@@ -57,7 +55,6 @@ export const PLANS: PlanConfig[] = [
     features: [
       "Unlimited flight searches",
       "Price drop alerts",
-      "Reliability scores",
       "Priority support",
       "No booking fees",
       "Multi-city search",
@@ -75,7 +72,6 @@ export const PLANS: PlanConfig[] = [
     features: [
       "Unlimited flight searches",
       "Price drop alerts",
-      "Reliability scores",
       "Priority support",
       "No booking fees",
       "Multi-city search",

@@ -10,7 +10,7 @@ import { airlineLink } from "@/lib/airline-sites";
 
 export const dynamic = "force-dynamic";
 
-/** Attach our Airline.id (for reliability stats + filter) by IATA code or name. */
+/** Attach our Airline.id (for the airline filter) by IATA code or name. */
 async function linkAirlines(flights: LiveFlight[]) {
   if (flights.every((f) => f.airline.id)) return;
   const ours = await prisma.airline.findMany({ select: { id: true, name: true, iata: true, logo: true } });

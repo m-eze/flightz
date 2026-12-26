@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "NFlightz — Nigerian domestic flights in one search",
-  description: "Compare live fares, departure times and on-time records across Nigerian airlines, then book on the airline's own website.",
+  description: "Compare live fares and departure times across Nigerian airlines, then book on the airline's own website.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -25,7 +25,6 @@ type Trip = "oneway" | "return" | "multistop";
 type Sort = "price" | "duration" | "departure";
 type Daypart = "morning" | "afternoon" | "evening";
 interface Query { trip: Trip; from: string; to: string; depart: string; ret: string; pax: number; legs: MultiLeg[] }
-interface RouteStat { airlineId: string; airlineName: string; airlineLogo: string | null; stats: { onTimePercentage: number | null; avgDelayMinutes: number | null; cancellationRate: number | null } }
 
 const AIRPORTS = [
   { code: "LOS", city: "Lagos" }, { code: "ABV", city: "Abuja" },
@@ -135,8 +134,6 @@ function FlightsPageContent() {
 
   const [legs, setLegs] = useState<LegResult[]>([]);
   const [loading, setLoading] = useState(false);
-  const [routeStats, setRouteStats] = useState<RouteStat[]>([]);
-  const [airlineStats, setAirlineStats] = useState<Record<string, number>>({});
 
   // Client-side refinement: instant, and costs no extra searches.
   const [sort, setSort] = useState<Sort>("price");
@@ -186,41 +183,6 @@ function FlightsPageContent() {
   }, []);
 
   useEffect(() => { if (query) runSearch(query); }, [query, runSearch]);
-
-  // Route reliability (one request per route) for the outbound route.
-  useEffect(() => {
-    if (!query || query.trip === "multistop") { setRouteStats([]); return; }
-    let cancelled = false;
-    fetch(`/api/flights/stats?from=${query.from}&to=${query.to}`)
-      .then((r) => r.json())
-      .then((d) => { if (!cancelled) setRouteStats(Array.isArray(d?.stats) ? d.stats : []); })
-      .catch(() => { if (!cancelled) setRouteStats([]); });
-    return () => { cancelled = true; };
-  }, [query]);
-
-  // Airline-wide on-time % for airlines without route stats: one request per airline, not per card.
-  useEffect(() => {
-    const have = new Set([...routeStats.map((s) => s.airlineId), ...Object.keys(airlineStats)]);
-    const need = [...new Set(legs.flatMap((l) => l.flights).map((f) => f.airline.id).filter((id): id is string => !!id && !have.has(id)))];
-    if (!need.length) return;
-    let cancelled = false;
-    Promise.all(need.map((id) => fetch(`/api/flights/stats?airlineId=${id}`).then((r) => r.json()).then((d) => [id, d?.stats?.onTimePercentage] as const).catch(() => [id, null] as const)))
-      .then((rows) => {
-        if (cancelled) return;
-        setAirlineStats((prev) => {
-          const next = { ...prev };
-          for (const [id, pct] of rows) if (typeof pct === "number") next[id] = pct;
-          return next;
-        });
-      });
-    return () => { cancelled = true; };
-  }, [legs, routeStats, airlineStats]);
-
-  const onTime = useMemo(() => {
-    const m: Record<string, number> = { ...airlineStats };
-    for (const s of routeStats) if (s.stats.onTimePercentage != null) m[s.airlineId] = s.stats.onTimePercentage;
-    return m;
-  }, [routeStats, airlineStats]);
 
   const commit = (q: Query) => {
     setQuery(q);
@@ -351,7 +313,6 @@ function FlightsPageContent() {
                 <div className="hidden lg:block rounded-xl border border-gray-200 bg-white p-4">{filterPanel}</div>
               </>
             )}
-            {routeStats.length > 0 && <ReliabilityBox stats={routeStats} from={query.from} to={query.to} />}
           </aside>
 
           <div className="space-y-6 min-w-0">
@@ -409,8 +370,7 @@ function FlightsPageContent() {
                     <ul className="space-y-3">
                       {shown.map((f) => (
                         <li key={f.id}>
-                          <FlightCard flight={f} selected={leg.selected === f.id} onSelect={() => select(leg.key, f)}
-                            onTime={f.airline.id ? onTime[f.airline.id] : undefined} />
+                          <FlightCard flight={f} selected={leg.selected === f.id} onSelect={() => select(leg.key, f)} />
                         </li>
                       ))}
                     </ul>
@@ -653,32 +613,7 @@ function FilterPanel(p: {
   );
 }
 
-function ReliabilityBox({ stats, from, to }: { stats: RouteStat[]; from: string; to: string }) {
-  const rows = [...stats].filter((s) => s.stats.onTimePercentage != null).sort((a, b) => b.stats.onTimePercentage! - a.stats.onTimePercentage!);
-  if (!rows.length) return null;
-  return (
-    <details className="mt-4 rounded-xl border border-gray-200 bg-white">
-      <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">On-time records, {from} → {to}</summary>
-      <div className="px-4 pb-4">
-        <table className="w-full text-xs">
-          <thead><tr className="text-gray-500"><th className="text-left font-medium py-1">Airline</th><th className="text-right font-medium">On time</th><th className="text-right font-medium">Avg delay</th></tr></thead>
-          <tbody className="tabular-nums">
-            {rows.map((s) => (
-              <tr key={s.airlineId} className="border-t border-gray-100">
-                <td className="py-1.5 pr-2 text-gray-800">{s.airlineName}</td>
-                <td className="text-right text-gray-900 font-medium">{Math.round(s.stats.onTimePercentage!)}%</td>
-                <td className="text-right text-gray-600">{s.stats.avgDelayMinutes != null ? `${s.stats.avgDelayMinutes}m` : "–"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-2 text-[11px] text-gray-500 text-pretty">Estimated from industry data, not live tracking.</p>
-      </div>
-    </details>
-  );
-}
-
-function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight; selected: boolean; onSelect: () => void; onTime?: number }) {
+function FlightCard({ flight: f, selected, onSelect }: { flight: Flight; selected: boolean; onSelect: () => void }) {
   const bookable = isBookable(f);
   const live = f.source !== "database";
   return (
@@ -744,14 +679,8 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
         </div>
       </div>
 
-      {/* Where else to book + reliability */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
-        {onTime != null ? (
-          <p className="flex items-center gap-1.5 text-gray-600" title="Estimated from industry data, not live tracking">
-            <span className={`size-2 rounded-full ${onTime >= 75 ? "bg-green-500" : onTime >= 60 ? "bg-yellow-500" : "bg-red-500"}`} />
-            <span className="tabular-nums">{Math.round(onTime)}% on time</span>
-          </p>
-        ) : <span />}
+      {/* Where else to book */}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-xs">
         <BookWith flight={f} />
       </div>
       {!bookable && f.airlineUrl && f.airlineOpens && f.airlineOpens !== "results" && (

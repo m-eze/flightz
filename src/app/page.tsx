@@ -85,7 +85,7 @@ export default async function HomePage() {
               Every domestic flight in Nigeria, in one search
             </h1>
             <p className="mt-4 text-base sm:text-lg text-indigo-100 text-pretty max-w-xl">
-              Compare live fares, departure times and on-time records across Nigerian airlines, then book the flight that suits you.
+              Compare live fares and departure times across Nigerian airlines, then book on the airline&apos;s own website.
             </p>
             </div>
             {data && (
@@ -149,7 +149,7 @@ export default async function HomePage() {
           <h2 className="text-2xl font-bold text-balance mb-8">What you get with NFlightz</h2>
           <div className="grid gap-6 md:grid-cols-3">
             <Feature title="Live fares" body="Real fares only: from Google Flights (converted to naira) or the airline's own website. Where neither has a fare, we link you to the airline instead of guessing." />
-            <Feature title="On-time records" body="See each airline's on-time percentage next to its flights, so you can weigh reliability against price." />
+            <Feature title="Straight to the airline" body="We take you to the airline's own website to book, opened on your route wherever the airline allows it." />
             <Feature title="Airlines others miss" body="We load timetables directly from airlines like Enugu Air that don't appear on the big search sites." />
           </div>
         </div>
