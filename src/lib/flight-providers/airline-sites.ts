@@ -100,7 +100,7 @@ async function videcom(site: (typeof VIDECOM)[number], { from, to, depart }: Sea
 }
 
 interface VjCombination { number: string; from: string; to: string; departure: { date_time: string }; arrival: { date_time: string }; info?: { equipment?: string }; count?: number }
-interface VjJourney { combinations: VjCombination[]; amount: { total: number } }
+export interface VjJourney { combinations: VjCombination[]; amount: { total: number } }
 
 async function valuejet({ from, to, depart }: SearchParams, signal: AbortSignal): Promise<LiveFlight[]> {
   const qs = new URLSearchParams({ from, to, on: depart, adult: "1", child: "0", infant: "0" });
@@ -109,9 +109,12 @@ async function valuejet({ from, to, depart }: SearchParams, signal: AbortSignal)
   });
   if (r.status === 400) return []; // route not flown by ValueJet
   if (!r.ok) throw new Error(`VK: HTTP ${r.status}`);
-  const journeys: VjJourney[] = (await r.json())?.data?._ ?? [];
-  // Several fare classes per flight: keep the cheapest one on sale.
-  const best = new Map<string, LiveFlight>();
+  return valuejetFlights((await r.json())?.data?._ ?? []);
+}
+
+/** One flight per number, with all its fare classes; sold-out ones come with a count of 0. */
+export function valuejetFlights(journeys: VjJourney[]): LiveFlight[] {
+  const byNumber = new Map<string, LiveFlight>();
   for (const j of journeys) {
     if (j.combinations.length !== 1 || !(j.amount?.total > 0)) continue;
     const c = j.combinations[0];
@@ -120,10 +123,10 @@ async function valuejet({ from, to, depart }: SearchParams, signal: AbortSignal)
       arr: new Date(c.arrival.date_time).toISOString(), price: Math.round(j.amount.total), seats: c.count ?? null,
       aircraft: c.info?.equipment ? c.info.equipment.toUpperCase() : null,
     });
-    const cur = best.get(f.flightNumber);
-    if (!cur || (f.price ?? Infinity) < (cur.price ?? Infinity)) best.set(f.flightNumber, f);
+    const offers = [...(byNumber.get(f.flightNumber)?.offers ?? []), { price: f.price!, seats: f.availableSeats }];
+    byNumber.set(f.flightNumber, { ...f, offers });
   }
-  return [...best.values()];
+  return [...byNumber.values()];
 }
 
 export const airlineSitesProvider: FlightProvider = {

@@ -16,6 +16,9 @@ export interface Fare {
   checkedAt?: string | null; // when we saw it (null = just now)
 }
 
+/** One fare class of a flight, and the seats left at that fare (null = not told). */
+export interface Offer { price: number; seats: number | null }
+
 export interface LiveFlight {
   id: string; // unique within its provider
   flightNumber: string; // e.g. "P47120"
@@ -37,6 +40,7 @@ export interface LiveFlight {
   airlineOpens?: "results" | "route" | "home"; // what airlineUrl opens on (see lib/airline-sites.ts)
   fareSource?: "airline" | "google" | null; // for database flights: where the fare came from (null = no real fare)
   fareCheckedAt?: string | null;
+  offers?: Offer[]; // every fare class on sale; searchFlights picks the one that seats everyone (see forParty)
   fares?: Fare[]; // every known price for this flight, cheapest first (filled by dedupe)
 }
 

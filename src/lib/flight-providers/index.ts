@@ -22,7 +22,8 @@ const REGISTRY: Record<string, FlightProvider> = {
 };
 
 // Live answers are cached in Postgres per provider/route/day to protect paid quotas
-// (SerpApi free tier = 250 searches/month). Results do not depend on pax.
+// (SerpApi free tier = 250 searches/month). They're saved for any number of travellers;
+// forParty then picks the fares that fit this search.
 const CACHE_MIN = Number(process.env.LIVE_SEARCH_CACHE_MINUTES || 360);
 
 async function cacheGet(key: string): Promise<LiveFlight[] | null> {
@@ -144,11 +145,21 @@ export function dedupe(flights: LiveFlight[]): LiveFlight[] {
   return out.sort(byPrice);
 }
 
+/** Prices each flight at its cheapest fare with a seat for everyone, and drops flights without one. */
+export function forParty(flights: LiveFlight[], pax: number): LiveFlight[] {
+  const fits = (seats: number | null) => seats == null || seats >= pax;
+  return flights.flatMap(({ offers, ...f }) => {
+    if (!offers) return fits(f.availableSeats) ? [f] : [];
+    const best = offers.filter((o) => fits(o.seats)).sort(byPrice)[0];
+    return best ? [{ ...f, price: best.price, availableSeats: best.seats }] : [];
+  });
+}
+
 async function runCached(p: FlightProvider, params: SearchParams, visitor: string) {
   const key = `${p.id}:${params.from}-${params.to}:${params.depart}`;
   const hit = await cacheGet(key);
   if (hit) {
-    const flights = hit.filter((f) => f.availableSeats == null || f.availableSeats >= params.pax);
+    const flights = forParty(hit, params.pax);
     return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: 0, cached: true } };
   }
   const paid = p.id === "serpapi";
@@ -157,7 +168,8 @@ async function runCached(p: FlightProvider, params: SearchParams, visitor: strin
   const r = await runProvider(p, params);
   if (r.outcome.ok) await cachePut(key, r.flights); // cache empty answers too: they cost a search
   else if (paid) await pauseGoogle(params);
-  return r;
+  const flights = forParty(r.flights, params.pax);
+  return { flights, outcome: { ...r.outcome, count: flights.length } };
 }
 
 type Found = Awaited<ReturnType<typeof runProvider>>;
