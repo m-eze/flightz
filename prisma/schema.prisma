@@ -41,7 +41,7 @@ model Subscription {
 /// nothing here says who searched. Written by /api/count, shown in admin.
 model DailyCount {
   day   String // Lagos date, YYYY-MM-DD
-  kind  String // "search" | "click" | "deal_view" | "deal_copy" | "deal_click"
+  kind  String // "search" | "click" | "deal_view" | "deal_copy" | "deal_click" | "google_search" (paid searches used by visitors)
   route String // "LOS-ABV"; "" = a deal on the home page
   site  String @default("") // clicks: the site opened, e.g. "flyairpeace.com" or "google"; deals: the deal's id
   n     Int    @default(0)

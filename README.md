@@ -127,7 +127,8 @@ LOS (Lagos) · ABV (Abuja) · KAN (Kano) · PHC (Port Harcourt) · ENU (Enugu) �
 |---|---|
 | `RESEND_API_KEY` | Email confirmations |
 | `GOOGLE_CLIENT_ID` / `SECRET` | Social login |
-| `ADMIN_SECRET` | Override admin registration password |
+
+Sign-up always creates ordinary accounts. On a new database, sign up first, then make that account the admin in the database: `update "User" set role = 'admin' where email = '<your email>'`. To change the admin's password later, run `node scripts/set-admin-password.mjs`.
 
 ## License
 

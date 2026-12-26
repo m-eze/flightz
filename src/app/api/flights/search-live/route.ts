@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const result = await searchFlights({ from, to, depart, pax });
+    const result = await searchFlights({ from, to, depart, pax }, req.headers.get("x-forwarded-for")?.split(",")[0].trim() || undefined);
     await linkAirlines(result.flights);
     for (const f of result.flights) {
       const link = airlineLink(f.airline, { from, to, date: depart, pax });

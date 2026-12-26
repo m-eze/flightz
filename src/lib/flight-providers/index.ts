@@ -7,6 +7,7 @@ import { databaseProvider, isGoogleRow } from "./database";
 import { mockProvider } from "./mock";
 import { serpapiProvider } from "./serpapi";
 import { airlineSitesProvider } from "./airline-sites";
+import { pauseGoogle, takeGoogleSearch } from "./google-budget";
 import { prisma } from "@/lib/prisma";
 import type { Fare, FlightProvider, LiveFlight, ProviderOutcome, SearchParams } from "./types";
 
@@ -143,23 +144,28 @@ export function dedupe(flights: LiveFlight[]): LiveFlight[] {
   return out.sort(byPrice);
 }
 
-async function runCached(p: FlightProvider, params: SearchParams) {
+async function runCached(p: FlightProvider, params: SearchParams, visitor: string) {
   const key = `${p.id}:${params.from}-${params.to}:${params.depart}`;
   const hit = await cacheGet(key);
   if (hit) {
     const flights = hit.filter((f) => f.availableSeats == null || f.availableSeats >= params.pax);
     return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: 0, cached: true } };
   }
+  const paid = p.id === "serpapi";
+  const refused = paid ? await takeGoogleSearch(params, visitor) : null;
+  if (refused) return { flights: [], outcome: { provider: p.id, ok: false, count: 0, ms: 0, error: refused } };
   const r = await runProvider(p, params);
   if (r.outcome.ok) await cachePut(key, r.flights); // cache empty answers too: they cost a search
+  else if (paid) await pauseGoogle(params);
   return r;
 }
 
-export async function searchFlights(params: SearchParams) {
+/** visitor: whose share of the Google searches this uses (an IP address, held in memory only). */
+export async function searchFlights(params: SearchParams, visitor = "unknown") {
   const providers = enabledProviders();
   // Start the DB query in parallel with the live suppliers.
   const dbPromise = runProvider(databaseProvider, params, 25_000);
-  const results = await Promise.all(providers.map((p) => (p.id === "mock" ? runProvider(p, params) : runCached(p, params))));
+  const results = await Promise.all(providers.map((p) => (p.id === "mock" ? runProvider(p, params) : runCached(p, params, visitor))));
   const outcomes = results.map((r) => r.outcome);
   let flights = results.flatMap((r) => r.flights);
   const source = flights.length ? "live" : "database";

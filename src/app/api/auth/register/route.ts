@@ -12,12 +12,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    // First user becomes admin (if ADMIN_SECRET is set and password matches)
-    const isFirstUser = (await prisma.user.count()) === 0;
-    const adminSecret = process.env.ADMIN_SECRET;
-    const isAdminPassword = adminSecret && password === adminSecret;
-    const role = isFirstUser || isAdminPassword ? "admin" : "user";
-
     // Check existing user
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -26,7 +20,7 @@ export async function POST(req: NextRequest) {
 
     const passwordHash = await hash(password, 12);
     const user = await prisma.user.create({
-      data: { name, email, passwordHash, role },
+      data: { name, email, passwordHash, role: "user" }, // never admin: see README
     });
 
     return NextResponse.json({ id: user.id, email: user.email, role: user.role });
