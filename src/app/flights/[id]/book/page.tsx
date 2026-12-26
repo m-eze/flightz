@@ -233,7 +233,7 @@ export function BookPageContent() {
       })
       .catch(() => router.push("/flights"))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, router]);
 
   if (loading) {
     return (

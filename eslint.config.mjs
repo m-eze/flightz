@@ -12,7 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "scripts/archive/**", // old one-off scripts, not in git
   ]),
+  // Leaving a field out with { a, ...rest } is fine.
+  { rules: { "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }] } },
 ]);
 
 export default eslintConfig;

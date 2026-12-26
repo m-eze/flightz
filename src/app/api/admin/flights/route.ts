@@ -2,6 +2,7 @@
 // List and manage flights
 
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    if ((session?.user as any)?.role !== "admin") {
+    if (session?.user?.role !== "admin") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -24,14 +25,15 @@ export async function GET(req: NextRequest) {
     const fromDate = searchParams.get("fromDate");
     const toDate = searchParams.get("toDate");
 
-    const where: any = {};
+    const where: Prisma.FlightWhereInput = {};
     if (airline) where.airline = { name: { contains: airline, mode: "insensitive" } };
     if (origin) where.origin = { code: origin.toUpperCase() };
     if (destination) where.destination = { code: destination.toUpperCase() };
     if (fromDate || toDate) {
-      where.departureTime = {};
-      if (fromDate) where.departureTime.gte = new Date(fromDate);
-      if (toDate) where.departureTime.lte = new Date(toDate);
+      where.departureTime = {
+        ...(fromDate && { gte: new Date(fromDate) }),
+        ...(toDate && { lte: new Date(toDate) }),
+      };
     }
 
     const [flights, total] = await Promise.all([
@@ -65,7 +67,7 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const session = await auth();
-    if ((session?.user as any)?.role !== "admin") {
+    if (session?.user?.role !== "admin") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

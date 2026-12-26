@@ -37,7 +37,7 @@ export async function sendBookingConfirmationEmail(booking: BookingDetails): Pro
     return;
   }
 
-  const legsHtml = booking.legs.map((leg, i) => `
+  const legsHtml = booking.legs.map((leg) => `
     <tr>
       <td style="padding:8px;border:1px solid #e5e7eb">
         <strong>${leg.flightNumber}</strong> · ${leg.airline}
@@ -54,6 +54,7 @@ export async function sendBookingConfirmationEmail(booking: BookingDetails): Pro
     </tr>
   `).join("");
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- for the send call below, once email is set up
   const html = `
     <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
       <h2 style="color:#4f46e5">✈️ Booking Confirmed — ${booking.bookingReference}</h2>

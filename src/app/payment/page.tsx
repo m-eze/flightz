@@ -45,7 +45,7 @@ export function PaymentContent() {
 
     try {
       await loadPaystack();
-      const publicKey = (window as any).__PAYSTACK_PUBLIC_KEY__ || "";
+      const publicKey = (window as Window & { __PAYSTACK_PUBLIC_KEY__?: string }).__PAYSTACK_PUBLIC_KEY__ || "";
 
       if (publicKey && window.PaystackPop) {
         const handler = window.PaystackPop.setup({

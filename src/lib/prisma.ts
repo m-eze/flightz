@@ -23,7 +23,7 @@ function getPrisma(): PrismaClient {
 export const prisma = new Proxy({} as PrismaClient, {
   get(_target, prop: string | symbol) {
     const client = getPrisma();
-    const value = (client as any)[prop];
+    const value: unknown = Reflect.get(client, prop);
     if (typeof value === "function") {
       return value.bind(client);
     }

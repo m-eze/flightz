@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -6,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  const role = (session?.user as any)?.role;
+  const role = session?.user?.role;
 
   if (role !== "admin") {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search") || "";
     const status = searchParams.get("status") || "";
 
-    const where: any = {};
+    const where: Prisma.BookingWhereInput = {};
     if (search) {
       where.OR = [
         { bookingReference: { contains: search.toUpperCase() } },

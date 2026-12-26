@@ -12,7 +12,7 @@ const no = (error: string, status = 400) => NextResponse.json({ error }, { statu
 /** Runs `work` for admins only, and turns a surprise into a plain answer. */
 async function asAdmin(work: () => Promise<NextResponse>) {
   const session = await auth();
-  if ((session?.user as { role?: string } | undefined)?.role !== "admin") return no("Admin access required", 403);
+  if (session?.user?.role !== "admin") return no("Admin access required", 403);
   try { return await work(); } catch (e) {
     console.error("admin deals", e);
     return no("Something went wrong on our side. Try again.", 500);

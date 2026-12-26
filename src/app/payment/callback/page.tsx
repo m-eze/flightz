@@ -7,13 +7,10 @@ export function PaymentCallbackContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
-  const [status, setStatus] = useState<"verifying" | "success" | "failed">("verifying");
+  const [status, setStatus] = useState<"verifying" | "success" | "failed">(reference ? "verifying" : "failed");
 
   useEffect(() => {
-    if (!reference) {
-      setStatus("failed");
-      return;
-    }
+    if (!reference) return;
 
     fetch("/api/payment/verify", {
       method: "POST",

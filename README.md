@@ -59,6 +59,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
+### Check your changes
+```bash
+npm test
+npm run lint
+```
+
+The tests need no database or internet connection.
+
 ## Project Structure
 
 ```

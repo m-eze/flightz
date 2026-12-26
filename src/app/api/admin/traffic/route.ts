@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Search and click totals for the last ?days= days (today included). */
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if ((session?.user as { role?: string } | undefined)?.role !== "admin") {
+  if (session?.user?.role !== "admin") {
     return NextResponse.json({ error: "Admin access required" }, { status: 403 });
   }
   const days = Math.min(365, Math.max(1, Number(req.nextUrl.searchParams.get("days")) || 30));

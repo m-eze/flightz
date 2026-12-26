@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { BOOKING_OFF_MESSAGE, ON_SITE_BOOKING } from "@/lib/booking";
 import { isSellable } from "@/lib/flight-providers/database";
 import { auth } from "@/lib/auth";
@@ -21,8 +22,8 @@ export async function GET(req: NextRequest) {
     const ref = searchParams.get("ref");
 
     const session = await auth();
-    const userId = (session?.user as any)?.id;
-    const role = (session?.user as any)?.role;
+    const userId = session?.user?.id;
+    const role = session?.user?.role;
     if (!userId && role !== "admin") {
       return NextResponse.json({ error: "Sign in to see your bookings." }, { status: 401 });
     }
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Otherwise: list bookings. Non-admin users only see their own.
-    const where: any = role === "admin" ? {} : { userId };
+    const where: Prisma.BookingWhereInput = role === "admin" ? {} : { userId };
 
     const bookings = await prisma.booking.findMany({
       where,
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
 
     // Get authenticated user (optional)
     const session = await auth();
-    const userId = (session?.user as any)?.id || null;
+    const userId = session?.user?.id || null;
 
     const ids: string[] = flightIds || (flightId ? [flightId] : []);
     if (ids.length === 0) {
@@ -238,8 +239,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     const session = await auth();
-    const userId = (session?.user as any)?.id;
-    const role = (session?.user as any)?.role;
+    const userId = session?.user?.id;
+    const role = session?.user?.role;
 
     // Find the booking
     const booking = await prisma.booking.findUnique({

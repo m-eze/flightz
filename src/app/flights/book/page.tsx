@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { formatPrice, formatDuration, formatTime, formatDate } from "@/lib/utils";
 import AirlineLogo from "@/components/AirlineLogo";
 
@@ -27,12 +27,13 @@ export function BookFlightsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const ids = (searchParams.get("ids") || "").split(",").filter(Boolean);
+  const idList = searchParams.get("ids") || "";
+  const ids = idList.split(",").filter(Boolean);
   const tripType = searchParams.get("trip") || "oneway";
   const pax = parseInt(searchParams.get("pax") || "1");
 
   const [flights, setFlights] = useState<FlightDetail[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(ids.length > 0);
   const [booking, setBooking] = useState(false);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
@@ -47,10 +48,11 @@ export function BookFlightsPageContent() {
   }, [redirectTo, router]);
 
   useEffect(() => {
+    const wanted = idList.split(",").filter(Boolean);
     async function load() {
       try {
         const results = await Promise.all(
-          ids.map((id) => fetch(`/api/flights/${id}`).then((r) => r.json()))
+          wanted.map((id) => fetch(`/api/flights/${id}`).then((r) => r.json()))
         );
         const valid = results.filter((f) => !f.error);
         if (valid.length === 0) {
@@ -64,9 +66,8 @@ export function BookFlightsPageContent() {
         setLoading(false);
       }
     }
-    if (ids.length > 0) load();
-    else setLoading(false);
-  }, [ids.join(",")]);
+    if (wanted.length > 0) load();
+  }, [idList]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

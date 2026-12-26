@@ -1,5 +1,5 @@
 // scripts/seed-flights.ts
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 
 // Use a fixed seed for reproducibility
 function seededRandom(seed: number) {
@@ -43,7 +43,7 @@ async function main() {
 
   let total = 0;
   const BATCH = 3000;
-  const batch: any[] = [];
+  const batch: Prisma.FlightCreateManyInput[] = [];
 
   for (const airline of airlines) {
     const isMajor = major.has(airline.name);

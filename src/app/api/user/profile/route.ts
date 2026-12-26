@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function PUT(req: NextRequest) {
   const session = await auth();
-  const userId = (session?.user as any)?.id;
+  const userId = session?.user?.id;
 
   if (!userId) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });

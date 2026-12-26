@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const session = await auth();
-    if ((session?.user as { role?: string } | undefined)?.role === "admin") return skip(); // our own testing isn't traffic
+    if (session?.user?.role === "admin") return skip(); // our own testing isn't traffic
     if (deal) {
       if (!(await prisma.deal.count({ where: { id: e.deal, published: true } }))) return skip();
       site = e.deal;

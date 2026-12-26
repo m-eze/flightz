@@ -125,7 +125,6 @@ setTimeout(async () => {
 
     // Major airlines (P4, W3, N2, VM, QI, U5, Q9, VK) fly more routes
     const majorAirlines = ["Air Peace", "Arik Air", "Aero Contractors", "Max Air", "Ibom Air", "United Nigeria Airlines", "Green Africa Airways", "ValueJet"];
-    const minorAirlines = airlines.filter(a => !majorAirlines.includes(a.name));
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);

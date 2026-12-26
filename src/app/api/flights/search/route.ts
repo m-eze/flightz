@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
     const nextDay = new Date(departDate);
     nextDay.setDate(nextDay.getDate() + 1);
 
-    const where: any = {
+    const where: Prisma.FlightWhereInput = {
       origin: { code: from },
       destination: { code: to },
       departureTime: { gte: departDate, lt: nextDay },
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
       where.airlineId = airlineFilter;
     }
 
-    const orderBy: any = {};
+    const orderBy: Prisma.FlightOrderByWithRelationInput = {};
     if (sortBy === "price") orderBy.price = "asc";
     else if (sortBy === "duration") orderBy.duration = "asc";
     else if (sortBy === "departure") orderBy.departureTime = "asc";

@@ -16,5 +16,6 @@ export default function AirlineLogo({ logo, name, code, className = "h-8 w-16" }
       </span>
     );
   }
+  // eslint-disable-next-line @next/next/no-img-element -- small logos from many hosts, with our own fallback
   return <img src={logo} alt="" onError={() => setBroken(true)} className={`${className} shrink-0 object-contain`} />;
 }

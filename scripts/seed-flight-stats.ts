@@ -120,8 +120,7 @@ setTimeout(async () => {
       airlineRouteMap.get(f.airlineId)!.add(f.routeId);
     }
 
-    let created = 0;
-    const toCreate: any[] = [];
+    const toCreate: ReturnType<typeof computeStats>[] = [];
 
     for (const airline of activeAirlines) {
       const routeIds = airlineRouteMap.get(airline.id);
@@ -160,7 +159,6 @@ setTimeout(async () => {
           update: data,
         })
       ));
-      created += chunk.length;
       console.log(`  Upserted ${Math.min(i + chunkSize, toCreate.length)}/${toCreate.length}`);
     }
 

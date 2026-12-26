@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   try {
     // Verify admin
     const session = await auth();
-    if ((session?.user as any)?.role !== "admin") {
+    if (session?.user?.role !== "admin") {
       return NextResponse.json({ error: "Unauthorized" }, {status: 401});
     }
 
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
     let imported = 0;
     let updated = 0;
-    let errors: string[] = [];
+    const errors: string[] = [];
 
     for (const flight of flights) {
       try {
@@ -141,8 +141,8 @@ export async function POST(req: NextRequest) {
           });
           imported++;
         }
-      } catch (err: any) {
-        errors.push(`Failed to import ${flight.flightNumber}: ${err.message}`);
+      } catch (err) {
+        errors.push(`Failed to import ${flight.flightNumber}: ${err instanceof Error ? err.message : err}`);
       }
     }
 
@@ -153,17 +153,17 @@ export async function POST(req: NextRequest) {
       errors: errors.slice(0,20), // Limit error output
       totalErrors: errors.length,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Import error:", error);
     return NextResponse.json({ error: "Import failed" }, { status: 500});
   }
 }
 
 // GET: download current flight data as CSV template
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const session = await auth();
-    if ((session?.user as any)?.role !== "admin") {
+    if (session?.user?.role !== "admin") {
       return NextResponse.json({ error: "Unauthorized" }, {status: 401});
     }
 
@@ -213,7 +213,7 @@ export async function GET(req: NextRequest) {
         "Content-Disposition": 'attachment; filename="flights-export.csv"',
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Export error:", error);
     return NextResponse.json({ error: "Export failed" }, { status: 500});
   }
