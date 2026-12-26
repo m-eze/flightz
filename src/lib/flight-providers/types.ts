@@ -33,7 +33,8 @@ export interface LiveFlight {
   source: string; // provider id
   bookable: boolean; // true if the provider can book this offer
   bookingUrl?: string | null; // where to book when we can't (e.g. Google Flights)
-  airlineUrl?: string | null; // the airline's own website
+  airlineUrl?: string | null; // the airline's own website, on this search where it allows that
+  airlineOpens?: "results" | "route" | "home"; // what airlineUrl opens on (see lib/airline-sites.ts)
   fareSource?: "airline" | "google" | null; // for database flights: where the fare came from (null = no real fare)
   fareCheckedAt?: string | null;
   fares?: Fare[]; // every known price for this flight, cheapest first (filled by dedupe)

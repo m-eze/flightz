@@ -12,7 +12,7 @@ interface Flight {
   origin: { code: string; city?: string }; destination: { code: string; city?: string };
   departureTime: string; arrivalTime: string; duration: number;
   price: number | null; priceUsd?: number | null; currency: string; availableSeats: number | null; aircraft: string | null;
-  source?: string; bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null;
+  source?: string; bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null; airlineOpens?: "results" | "route" | "home";
   fareSource?: "airline" | "google" | null; fareCheckedAt?: string | null;
   fares?: { source: "google" | "airline"; price: number; priceUsd?: number | null; checkedAt?: string | null }[];
 }
@@ -683,7 +683,7 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
   const live = f.source !== "database";
   return (
     <article className={`rounded-xl border bg-white p-4 ${selected ? "border-indigo-600 ring-2 ring-indigo-200" : "border-gray-200"}`}>
-      <div className="grid gap-3 sm:grid-cols-[13rem_1fr_9.5rem] sm:items-center sm:gap-6">
+      <div className="grid gap-3 md:grid-cols-[13rem_1fr_9.5rem] md:items-center md:gap-4">
         {/* Airline */}
         <div className="flex items-center gap-2.5 min-w-0">
           <AirlineLogo logo={f.airline.logo} name={f.airline.name} code={f.airline.iata} />
@@ -704,15 +704,15 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
             <div className="my-1 h-px bg-gray-300" />
             <p className="text-[11px] text-gray-500">Nonstop</p>
           </div>
-          <div className="text-right sm:text-left">
+          <div className="text-right md:text-left">
             <p className="text-lg font-bold tabular-nums whitespace-nowrap">{formatTime(f.arrivalTime)}</p>
             <p className="text-xs text-gray-500">{f.destination.code}</p>
           </div>
         </div>
 
         {/* Price + main action */}
-        <div className="flex items-center justify-between gap-4 border-t border-gray-100 pt-3 sm:border-0 sm:pt-0 sm:flex-col sm:items-end sm:justify-center sm:gap-2">
-          <div className="sm:text-right">
+        <div className="flex items-center justify-between gap-4 border-t border-gray-100 pt-3 md:border-0 md:pt-0 md:flex-col md:items-end md:justify-center md:gap-2">
+          <div className="md:text-right">
             {f.price != null ? (
               <>
                 <p className="text-xl font-bold text-gray-900 tabular-nums whitespace-nowrap">{formatPrice(f.price)}</p>
@@ -754,6 +754,11 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
         ) : <span />}
         <BookWith flight={f} />
       </div>
+      {!bookable && f.airlineUrl && f.airlineOpens && f.airlineOpens !== "results" && (
+        <p className="mt-2 text-xs text-gray-600 md:text-right text-pretty">
+          On the airline&apos;s site, {f.airlineOpens === "route" ? "choose" : `search ${f.origin.code} to ${f.destination.code} and choose`} one way and {dayLabel(lagosDay(f.departureTime), { day: "numeric", month: "short" })}.
+        </p>
+      )}
     </article>
   );
 }
@@ -783,6 +788,7 @@ function BookWith({ flight: f }: { flight: Flight }) {
 }
 
 type FareT = NonNullable<Flight["fares"]>[number];
+const lagosDay = (iso: string) => new Date(Date.parse(iso) + 3600e3).toISOString().slice(0, 10);
 const siteName = (f: Flight, src: "google" | "airline") => (src === "google" ? "Google Flights" : `${shortName(f.airline.name)} website`);
 const siteUrl = (f: Flight, src: "google" | "airline") => (src === "google" ? googleUrl(f) : f.airlineUrl || googleUrl(f));
 const checkedNote = (fare: FareT) =>
@@ -821,7 +827,7 @@ function ResultsSkeleton() {
       <p className="text-sm text-gray-600">Searching live fares… this can take a few seconds.</p>
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="rounded-xl border border-gray-200 bg-white p-4 motion-safe:animate-pulse">
-          <div className="grid gap-3 sm:grid-cols-[13rem_1fr_9.5rem] sm:items-center sm:gap-6">
+          <div className="grid gap-3 md:grid-cols-[13rem_1fr_9.5rem] md:items-center md:gap-4">
             <div className="flex items-center gap-2.5"><div className="h-8 w-16 rounded bg-gray-200" /><div className="h-4 w-24 rounded bg-gray-200" /></div>
             <div className="h-6 rounded bg-gray-200" />
             <div className="h-8 w-28 rounded bg-gray-200" />

@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { searchFlights, byPrice, type LiveFlight } from "@/lib/flight-providers";
-import { airlineSite } from "@/lib/airline-sites";
+import { airlineLink } from "@/lib/airline-sites";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +49,11 @@ export async function GET(req: NextRequest) {
 
     const result = await searchFlights({ from, to, depart, pax });
     await linkAirlines(result.flights);
-    for (const f of result.flights) f.airlineUrl = airlineSite(f.airline);
+    for (const f of result.flights) {
+      const link = airlineLink(f.airline, { from, to, date: depart, pax });
+      f.airlineUrl = link?.url ?? null;
+      f.airlineOpens = link?.opens;
+    }
 
     // Airlines present in the results, before filtering (so the filter keeps its options)
     const airlines = [
