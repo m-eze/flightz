@@ -90,7 +90,6 @@ function Flights() {
   const [filter, setFilter] = useState(NO_FILTER);
   const [page, setPage] = useState(1);
   const [note, setNote] = useState<{ tone: "plain" | "good" | "bad"; text: string } | null>(null);
-  const [syncing, setSyncing] = useState(false);
   const params = new URLSearchParams({ page: String(page), limit: String(PER_PAGE) });
   for (const [k, v] of Object.entries(filter)) if (v.trim()) params.set(k, v.trim());
   const { data, loading, reload } = useLoad<{ flights: FlightRow[]; total: number }>(`/api/admin/flights?${params}`);
@@ -133,24 +132,9 @@ function Flights() {
     } finally { input.value = ""; } // so the same file can be picked again
   };
 
-  const sync = async () => {
-    setSyncing(true);
-    setNote({ tone: "plain", text: "Syncing. This can take a few minutes." });
-    try {
-      const res = await fetch("/api/scraper");
-      if (res.ok) {
-        const done = await res.json();
-        setNote({ tone: "good", text: `Sync finished. ${done.flightsCreated} flights added, ${done.totalFlights} in total.` });
-        reload();
-      } else setNote({ tone: "bad", text: res.status === 401 ? "The server refused the sync. It only accepts the scheduled job's key." : `The sync failed (error ${res.status}).` });
-    } catch { setNote({ tone: "bad", text: "We lost contact with the server. The sync may still be running." }); }
-    setSyncing(false);
-  };
-
   return (
     <>
       <div className="acts">
-        <button type="button" className="bk" onClick={sync} disabled={syncing}>{syncing ? "Syncing" : "Sync flight data"}</button>
         <label className="bk quiet file">Import CSV or JSON<input type="file" accept=".csv,.json" onChange={importFile} /></label>
         <button type="button" className="bk quiet" onClick={() => window.open("/api/admin/import-flights", "_blank")}>Export CSV</button>
         <button type="button" className="bk quiet danger" onClick={removeOld}>Delete past flights</button>
