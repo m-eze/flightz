@@ -36,7 +36,7 @@ export default function LoginPage() {
       <div className="bg-white rounded-2xl shadow-lg p-8 max-w-sm w-full">
         <a href="/" className="text-2xl font-bold text-indigo-600 block text-center mb-6">✈️ NFlightz</a>
         <h1 className="text-xl font-bold text-center mb-1">Welcome back</h1>
-        <p className="text-sm text-gray-500 text-center mb-6">Sign in to manage your bookings</p>
+        <p className="text-sm text-gray-500 text-center mb-6">Sign in to your account</p>
 
         {error && (
           <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600 text-center">

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { BOOKING_OFF_MESSAGE, ON_SITE_BOOKING } from "@/lib/booking";
 import { isSellable } from "@/lib/flight-providers/database";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
@@ -139,6 +140,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/bookings — create a new booking
 export async function POST(req: NextRequest) {
+  if (!ON_SITE_BOOKING) return NextResponse.json({ error: BOOKING_OFF_MESSAGE }, { status: 403 });
   try {
     const body = await req.json();
     const { flightIds, flightId, tripType, passengerName, passengerEmail, passengerPhone, passengers } = body;

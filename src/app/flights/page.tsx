@@ -385,7 +385,7 @@ function FlightsPageContent() {
 
                   {leg === legs[0] && leg.flights.some((f) => f.source !== "database") && (
                     <p className="mb-3 text-xs text-gray-600 text-pretty">
-                      Prices can differ by where you book. Google Flights fares are in US dollars, shown here in naira at today&apos;s rate; airlines sell in naira on their own websites. Compare both before you pay.
+                      Prices can differ by where you book. Google Flights fares are in US dollars, shown here in naira at today&apos;s rate; airlines sell in naira on their own websites, where you book and pay.
                     </p>
                   )}
                   {leg.flights.length > 0 && leg.source === "database" && (
@@ -730,10 +730,10 @@ function FlightCard({ flight: f, selected, onSelect, onTime }: { flight: Flight;
               className={`rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap ${selected ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border border-indigo-600 text-indigo-700 hover:bg-indigo-50"}`}>
               {selected ? "Selected ✓" : "Select"}
             </button>
-          ) : (mainFare(f)?.source === "airline" || (f.price == null && f.airlineUrl)) ? (
-            <a href={f.airlineUrl || googleUrl(f)} target="_blank" rel="noopener noreferrer"
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 whitespace-nowrap hover:bg-gray-50">
-              Airline site ↗
+          ) : f.airlineUrl ? (
+            <a href={f.airlineUrl} target="_blank" rel="noopener noreferrer" aria-label={`Book ${f.flightNumber} on the ${siteName(f, "airline")}`}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white whitespace-nowrap hover:bg-indigo-700">
+              Book with airline ↗
             </a>
           ) : (
             <a href={googleUrl(f)} target="_blank" rel="noopener noreferrer"
@@ -769,7 +769,7 @@ function BookWith({ flight: f }: { flight: Flight }) {
   const cheapest = fares.length > 1 ? fares[0].source : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
-      <span>{f.bookable !== false ? "Compare:" : "Book on:"}</span>
+      <span>Compare:</span>
       {rows.map(({ src, fare }) => (
         <a key={src} href={siteUrl(f, src)} target="_blank" rel="noopener noreferrer"
           className="font-medium text-indigo-700 hover:text-indigo-900 underline-offset-2 hover:underline">

@@ -1,3 +1,4 @@
+import { ON_SITE_BOOKING } from "@/lib/booking";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/utils";
@@ -160,7 +161,7 @@ export default async function HomePage() {
         <ol className="grid gap-4 md:grid-cols-3">
           <Step n={1} title="Search" body="Pick your cities and date. One-way, return and multi-city trips are supported." />
           <Step n={2} title="Compare" body="Sort by price, departure time or duration, and filter by airline." />
-          <Step n={3} title="Book" body="Book on NFlightz where available, or go straight to the fare on Google Flights with one tap." />
+          <Step n={3} title="Book" body="Go straight to the airline's own website to book and pay. NFlightz doesn't sell tickets." />
         </ol>
       </section>
 
@@ -169,9 +170,9 @@ export default async function HomePage() {
           <p>NFlightz · Nigerian domestic flights</p>
           <nav className="flex gap-4">
             <Link href="/flights" className="hover:text-indigo-700">Search flights</Link>
-            <Link href="/dashboard" className="hover:text-indigo-700">My bookings</Link>
+            {ON_SITE_BOOKING && <Link href="/dashboard" className="hover:text-indigo-700">My bookings</Link>}
           </nav>
-          <p className="text-xs text-gray-400 text-pretty">Fares in naira. Final price confirmed when you book.</p>
+          <p className="text-xs text-gray-400 text-pretty">Fares in naira. Final price is set by the airline when you book.</p>
         </div>
       </footer>
     </main>

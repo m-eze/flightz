@@ -2,6 +2,7 @@
 
 import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
+import { ON_SITE_BOOKING } from "@/lib/booking";
 
 export default function Navbar() {
   const { data: session, status } = useSession();
@@ -19,9 +20,9 @@ export default function Navbar() {
               <span className="w-5 h-5 border-2 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
             ) : session?.user ? (
               <>
-                <Link href="/dashboard" className="text-gray-500 hover:text-indigo-600 transition hidden sm:inline font-medium">
+                {ON_SITE_BOOKING && (<Link href="/dashboard" className="text-gray-500 hover:text-indigo-600 transition hidden sm:inline font-medium">
                   My Bookings
-                </Link>
+                </Link>)}
                 <Link href="/dashboard/profile" className="text-gray-500 hover:text-indigo-600 transition hidden sm:inline font-medium">
                   Profile
                 </Link>
@@ -43,9 +44,9 @@ export default function Navbar() {
               </>
             ) : (
               <>
-                <Link href="/dashboard" className="text-gray-500 hover:text-indigo-600 transition hidden sm:inline font-medium">
+                {ON_SITE_BOOKING && (<Link href="/dashboard" className="text-gray-500 hover:text-indigo-600 transition hidden sm:inline font-medium">
                   Bookings
-                </Link>
+                </Link>)}
                 <Link href="/auth/login" className="text-indigo-600 hover:text-indigo-700 font-medium transition text-xs border border-indigo-200 px-3 py-1.5 rounded-full hover:bg-indigo-50">
                   Sign In
                 </Link>

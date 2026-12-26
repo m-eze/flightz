@@ -1,6 +1,7 @@
 // Our own Neon database (filled daily by scripts/nflightz-updater.mjs).
 // Always available; used as the fallback when no live provider returns results.
 import { prisma } from "@/lib/prisma";
+import { ON_SITE_BOOKING } from "@/lib/booking";
 import type { FlightProvider, LiveFlight, SearchParams } from "./types";
 
 /** We sell only at the airline's own fare. Google fares are shown with a link, never sold. */
@@ -52,7 +53,7 @@ export const databaseProvider: FlightProvider = {
       availableSeats: isGoogleRow(f.id) ? null : f.availableSeats, // Google doesn't tell us seats
       aircraft: f.aircraft ?? null,
       source: "database",
-      bookable: isSellable(f), // our own /flights/[id]/book flow
+      bookable: ON_SITE_BOOKING && isSellable(f), // our own /flights/[id]/book flow
     }));
   },
 };

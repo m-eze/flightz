@@ -1,8 +1,14 @@
 import { auth } from "@/lib/auth";
+import { ON_SITE_BOOKING } from "@/lib/booking";
 import { NextResponse } from "next/server";
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
+
+  // Old links to our own booking and payment forms go back to search while booking is off.
+  if (!ON_SITE_BOOKING && /^\/(flights\/(.+\/)?book|payment)\/?$/.test(pathname)) {
+    return NextResponse.redirect(new URL("/flights", req.nextUrl));
+  }
 
   // Protect /admin pages and /api/admin endpoints
   if (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) {
