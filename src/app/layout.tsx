@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
+import { B612_Mono, Rethink_Sans } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import Navbar from "@/components/Navbar";
 import "./globals.css";
+
+// Served from our own domain by next/font. latin-ext carries the naira sign.
+const sans = Rethink_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-rethink", display: "swap" });
+const mono = B612_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-b612", display: "swap" });
 
 export const metadata: Metadata = {
   title: "NFlightz — Nigerian domestic flights in one search",
@@ -12,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const paystackPublicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-gray-50 text-gray-900 antialiased">
         <SessionProvider>
           <Navbar />

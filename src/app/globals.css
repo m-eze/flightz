@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./nflightz.css";
 
 :root {
   --primary: #6366f1;
@@ -6,5 +7,5 @@
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-rethink), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

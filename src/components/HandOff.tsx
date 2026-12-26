@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { clock, dayLabel, lagosDay, naira } from "@/lib/trip";
+import { googleUrl, shortName, type Flight } from "@/lib/search";
+import { shownFare } from "@/lib/fares";
+import { cityName } from "@/lib/nigeria";
+
+/** Last stop before the airline's own site: what will be filled in, and what to look for. */
+export default function HandOff({ flight: f, pax, next, onClose }: {
+  flight: Flight; pax: number; next: { label: string; go: () => void } | null; onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+
+  const fare = shownFare(f), google = !f.airlineUrl;
+  const site = google ? "Google Flights" : shortName(f.airline.name);
+  const full = f.airlineOpens === "results";
+  const rows: [string, string][] = [
+    ...(google || full ? [] : [["Trip", "One way"]] as [string, string][]),
+    ...(google || full ? [] : [["Date", dayLabel(lagosDay(f.departureTime), { weekday: "short", day: "numeric", month: "short", year: "numeric" })]] as [string, string][]),
+    ["Flight", `${f.flightNumber}, ${clock(f.departureTime)}`],
+    ["Travellers", String(pax)],
+    [pax > 1 ? "Expect to pay for all" : "Expect to pay", fare ? `${fare.confirmed ? "" : "about "}${naira(fare.price * pax)}` : "Not known yet"],
+  ];
+
+  return (
+    <dialog ref={ref} className="ask" aria-labelledby="ask-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+      <div className="hd">
+        <h2 id="ask-title">Next stop: {site}</h2>
+        <p>{cityName(f.origin.code)} to {cityName(f.destination.code)}</p>
+      </div>
+      <div className="bd">
+        <p>{google ? "This airline has no booking page we can open, so we'll take you to Google Flights. Look for:"
+          : full ? "Their site opens on this day's flights. Look for:"
+          : f.airlineOpens === "route" ? "Their site opens on a search form with your cities filled in. Choose the rest yourself:"
+          : `Their site opens on the home page. Search ${cityName(f.origin.code)} to ${cityName(f.destination.code)} with:`}</p>
+        <dl className="num">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <a className="out" href={f.airlineUrl || googleUrl(f)} target="_blank" rel="noopener noreferrer">Open {google ? "Google Flights" : `${site}'s site`}</a>
+        {next && <button type="button" className="bk quiet next" onClick={next.go}>{next.label}</button>}
+        <button type="button" className="x" onClick={() => ref.current?.close()}>Back to flights</button>
+      </div>
+    </dialog>
+  );
+}
