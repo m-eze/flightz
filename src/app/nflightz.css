@@ -17,7 +17,6 @@ html { scroll-padding-top: 20px; }
   .links a, .links button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
   .links a:hover, .links button:hover { background: #ffffff1f; }
   .links .pill { border: 1.5px solid #ffffff80; font-weight: 700; margin-left: 6px; }
-  .links .who { max-width: 130px; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 44px; }
   .wait { width: 82px; height: 44px; }
   :focus-visible { outline: 3px solid var(--pepper); outline-offset: 2px; }
 }
@@ -248,7 +247,7 @@ html { scroll-padding-top: 20px; }
 }
 @media (max-width: 760px) {
   .nf-nav .wide { display: none !important; }
-  .nf-nav.in { .nf-logo span { display: none; } .links { gap: 0; min-width: 0; } .links a, .links button { padding-inline: 10px; } .links .who { max-width: 120px; } }
+  .nf-nav.in { .nf-logo span { display: none; } .links { gap: 0; min-width: 0; } .links a, .links button { padding-inline: 10px; } }
   .nf {
     .vow .nf-in { grid-template-columns: minmax(0, 1fr); gap: 30px; } .vow svg { max-width: 180px; }
     .flap { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 0 10px; .no { display: none; } }
