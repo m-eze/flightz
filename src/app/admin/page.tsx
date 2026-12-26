@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import AirlineLogo from "@/components/AirlineLogo";
 import { bookingState, Loading, Notice, Page, Tag } from "@/components/Page";
 import { cityName } from "@/lib/nigeria";
 import { clock, dayLabel, lagosDay, naira } from "@/lib/trip";
+import DealsTab from "./DealsTab";
+import { FAILED, useLoad } from "./useLoad";
 
 interface Stats { airlines: number; airports: number; flights: number; bookings: number }
 interface TrafficData {
@@ -25,24 +27,8 @@ interface FlightRow {
   departureTime: string; arrivalTime: string; price: number; availableSeats: number; status: string;
 }
 
-const TABS = [["overview", "Overview"], ["traffic", "Traffic"], ["flights", "Flights"], ["bookings", "Bookings"], ["users", "Users"]] as const;
-const FAILED = "We couldn't load this. Reload the page to try again.";
+const TABS = [["overview", "Overview"], ["traffic", "Traffic"], ["deals", "Deals"], ["flights", "Flights"], ["bookings", "Bookings"], ["users", "Users"]] as const;
 const when = (iso: string) => `${dayLabel(lagosDay(iso))}, ${clock(iso)}`;
-
-/** Fetch JSON for a URL; loading is simply "the answer isn't for this URL yet". */
-function useLoad<T>(url: string) {
-  const [got, setGot] = useState<{ url: string; data: T | null } | null>(null);
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    const stop = new AbortController();
-    fetch(url, { signal: stop.signal })
-      .then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then((data) => setGot({ url, data }), () => { if (!stop.signal.aborted) setGot({ url, data: null }); });
-    return () => stop.abort();
-  }, [url, turn]);
-  const loading = got?.url !== url;
-  return { data: loading ? null : got.data, loading, reload: () => setTurn((t) => t + 1) };
-}
 
 export default function AdminPage() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("overview");
@@ -52,7 +38,7 @@ export default function AdminPage() {
         {TABS.map(([k, label]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}><b>{label}</b></button>)}
       </div>
     }>
-      {tab === "overview" ? <Overview /> : tab === "traffic" ? <Traffic /> : tab === "flights" ? <Flights /> : tab === "bookings" ? <Bookings /> : <Users />}
+      {tab === "overview" ? <Overview /> : tab === "traffic" ? <Traffic /> : tab === "deals" ? <DealsTab /> : tab === "flights" ? <Flights /> : tab === "bookings" ? <Bookings /> : <Users />}
     </Page>
   );
 }

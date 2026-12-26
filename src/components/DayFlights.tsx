@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AirlineLogo from "@/components/AirlineLogo";
 import DayChart from "@/components/DayChart";
+import { DealLabel } from "@/components/Deals";
 import { FareMark } from "@/components/Fare";
+import type { Deal } from "@/lib/deals";
 import { shownFare, type ShownFare } from "@/lib/fares";
 import { googleUrl, shortName, type Flight } from "@/lib/search";
 import { cityName } from "@/lib/nigeria";
@@ -25,8 +27,8 @@ const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
 const FIRST = 12; // tickets shown before "Show all"
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function DayFlights({ flights, live, pax, start, onBook }: {
-  flights: Flight[]; live: boolean; pax: number; start: string | null; onBook: (f: Flight) => void;
+export default function DayFlights({ flights, dealsOn, live, pax, start, onBook }: {
+  flights: Flight[]; dealsOn: (f: Flight) => Deal[]; live: boolean; pax: number; start: string | null; onBook: (f: Flight) => void;
 }) {
   const [part, setPart] = useState<Part>("");
   const [sure, setSure] = useState(false);
@@ -101,7 +103,7 @@ export default function DayFlights({ flights, live, pax, start, onBook }: {
       <ul className="tix">
         {shown.map((r) => (
           <li key={r.f.id}>
-            <Ticket row={r} on={r.f.id === picked} pax={pax} onBook={() => onBook(r.f)}
+            <Ticket row={r} on={r.f.id === picked} pax={pax} deals={dealsOn(r.f)} onBook={() => onBook(r.f)}
               tag={r === best ? "Lowest confirmed" : r === estimate && (!best || r.fare.price < best.fare.price) ? "Lowest estimate" : null} />
           </li>
         ))}
@@ -114,7 +116,7 @@ export default function DayFlights({ flights, live, pax, start, onBook }: {
           <ul>
             {bare.map((f) => (
               <li key={f.id}>
-                <span><b className="num">{clock(f.departureTime)}</b> {f.airline.name} {f.flightNumber}</span>
+                <span><b className="num">{clock(f.departureTime)}</b> {f.airline.name} {f.flightNumber}{dealsOn(f).length > 0 && <DealLabel deals={dealsOn(f)} route={`${f.origin.code}-${f.destination.code}`} />}</span>
                 <button type="button" className="bk quiet" onClick={() => onBook(f)} aria-label={`Check ${f.flightNumber} with ${f.airlineUrl ? "the airline" : "Google Flights"}`}>{f.airlineUrl ? "Check with airline" : "Check on Google"}</button>
               </li>
             ))}
@@ -125,7 +127,7 @@ export default function DayFlights({ flights, live, pax, start, onBook }: {
   );
 }
 
-function Ticket({ row: { f, fare }, on, tag, pax, onBook }: { row: Row; on: boolean; tag: string | null; pax: number; onBook: () => void }) {
+function Ticket({ row: { f, fare }, on, tag, pax, deals, onBook }: { row: Row; on: boolean; tag: string | null; pax: number; deals: Deal[]; onBook: () => void }) {
   const when = fare.checkedAt ? `checked ${dayLabel(fare.checkedAt.slice(0, 10), { day: "numeric", month: "short" })}` : "live";
   return (
     <article className={`tk${on ? " on" : ""}`} id={`t-${f.id}`} aria-label={`${f.airline.name} ${f.flightNumber}, ${clock(f.departureTime)}`}>
@@ -148,6 +150,7 @@ function Ticket({ row: { f, fare }, on, tag, pax, onBook }: { row: Row; on: bool
             <FareMark confirmed={fare.confirmed} />{fare.confirmed ? `On ${shortName(f.airline.name)}'s site, ${when}` : fare.checkedAt ? `Google estimate, ${when}` : "Google estimate"}{pax > 1 && ", per person"}
             {fare.google != null && <><br /><a href={googleUrl(f)} target="_blank" rel="noopener noreferrer">Google shows {naira(fare.google)}</a></>}
           </p>
+          {deals.length > 0 && <DealLabel deals={deals} route={`${f.origin.code}-${f.destination.code}`} />}
         </div>
         {f.bookable ? <Link className="bk" href={`/flights/${f.id}/book?pax=${pax}`}>Book</Link>
           : <button type="button" className="bk" onClick={onBook} aria-label={`Book ${f.flightNumber}`}>Book</button>}

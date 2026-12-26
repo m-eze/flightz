@@ -9,10 +9,11 @@ import { Hem, PLANE } from "@/components/Logo";
 import SiteFooter from "@/components/SiteFooter";
 import TripSearch from "@/components/TripSearch";
 import { count } from "@/lib/count";
+import { dealsFor, type Deal } from "@/lib/deals";
 import { cityName } from "@/lib/nigeria";
 import { searchLeg, type Flight, type LegResult } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
-import { addDays, dayLabel, lagosToday, legsOf, longDay, parseQuery, queryToUrl, withLegDate, type Query } from "@/lib/trip";
+import { addDays, dayLabel, lagosToday, legsOf, lagosDay, longDay, parseQuery, queryToUrl, withLegDate, type Query } from "@/lib/trip";
 
 export default function FlightsPage() {
   return <Suspense fallback={<main className="nf"><div className="dyed" style={{ minHeight: 200 }} /></main>}><Flights /></Suspense>;
@@ -36,6 +37,7 @@ function Flights() {
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState<Query | null>(null); // open search form
   const [booking, setBooking] = useState<Flight | null>(null);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const counted = useRef<string[]>([]); // flights already in our search totals
   const key = `${search}#${tries}`;
   const results = found?.key === key ? found.legs : null;
@@ -58,6 +60,14 @@ function Flights() {
     });
     return () => stop.abort();
   }, [key, search]);
+
+  // Deals are an extra: they load on their own, and a failure just means no labels.
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch("/api/deals", { signal: stop.signal }).then((r) => (r.ok ? r.json() : [])).then((d) => setDeals(Array.isArray(d) ? d : []), () => {});
+    return () => stop.abort();
+  }, []);
+  const dealsOn = (f: Flight) => dealsFor(deals, { airline: f.airline, from: f.origin.code, to: f.destination.code, date: lagosDay(f.departureTime) }, today);
 
   const go = (q: Query, keepLeg = false) => {
     setDraft(null); setBooking(null);
@@ -111,10 +121,10 @@ function Flights() {
             : result.failed ? <Empty title="We couldn't load flights" body="Something went wrong on our side. Your search is still here." action="Try again" onAction={() => setTries(tries + 1)} />
             : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines' sites didn't answer, so there may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
             : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We found nothing from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
-            : <DayFlights flights={result.flights} live={result.live} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
+            : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
         </div>
       )}
-      {booking && <HandOff flight={booking} pax={query!.pax} next={nextLeg} onClose={() => setBooking(null)} />}
+      {booking && <HandOff flight={booking} deals={dealsOn(booking)} pax={query!.pax} next={nextLeg} onClose={() => setBooking(null)} />}
       <SiteFooter />
     </main>
   );

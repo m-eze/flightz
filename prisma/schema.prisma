@@ -41,12 +41,33 @@ model Subscription {
 /// nothing here says who searched. Written by /api/count, shown in admin.
 model DailyCount {
   day   String // Lagos date, YYYY-MM-DD
-  kind  String // "search" | "click"
-  route String // "LOS-ABV"
-  site  String @default("") // clicks only: the site opened, e.g. "flyairpeace.com" or "google"
+  kind  String // "search" | "click" | "deal_view" | "deal_copy" | "deal_click"
+  route String // "LOS-ABV"; "" = a deal on the home page
+  site  String @default("") // clicks: the site opened, e.g. "flyairpeace.com" or "google"; deals: the deal's id
   n     Int    @default(0)
 
   @@id([day, kind, route, site])
+}
+
+/// An offer an airline is running itself, typed in by an admin. Shown beside matching flights and
+/// on the home page while it's published and bookable. Never used to work out a fare or to sort.
+model Deal {
+  id         String   @id @default(cuid())
+  airlineId  String
+  airline    Airline  @relation(fields: [airlineId], references: [id])
+  title      String // "15% off weekday flights"
+  code       String? // promo code to type on the airline's site
+  conditions String
+  url        String // the airline's own announcement
+  routes     String[] // "LOS-ABV", one per direction; empty = every route the airline flies
+  bookFrom   String // Lagos dates, YYYY-MM-DD, last day included
+  bookTo     String
+  flyFrom    String?
+  flyTo      String?
+  published  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([published, bookTo])
 }
 
 model LiveSearchCache {
@@ -68,6 +89,7 @@ model Airline {
   country String   @default("Nigeria")
   flights Flight[]
   stats   FlightStats[]
+  deals   Deal[]
 }
 
 model Airport {

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { dedupe, type LiveFlight } from "@/lib/flight-providers";
+import { liveDeals } from "@/lib/deals-server";
 import { databaseProvider } from "@/lib/flight-providers/database";
 import { shownFare } from "@/lib/fares";
 import { cityName } from "@/lib/nigeria";
 import { addDays, clock, lagosToday, longDay, dayLabel } from "@/lib/trip";
 import AirlineLogo from "@/components/AirlineLogo";
 import { Fare, FareKey } from "@/components/Fare";
+import HomeDeals from "@/components/Deals";
 import FlightBoard, { type BoardRow } from "@/components/FlightBoard";
 import HomeHero, { type RouteFare } from "@/components/HomeHero";
 import { Hem } from "@/components/Logo";
@@ -94,7 +96,7 @@ async function getBoard(days: Map<string, LiveFlight[]>, today: string): Promise
 
 export default async function HomePage() {
   const today = lagosToday();
-  const data = await getHomeData(today);
+  const [data, deals] = await Promise.all([getHomeData(today), liveDeals()]);
   const bars = POPULAR.map(([from, to]) => ({ from, to, fare: data?.fares[`${from}-${to}`] })).filter((b): b is { from: string; to: string; fare: RouteFare } => !!b.fare).sort((a, b) => a.fare.price - b.fare.price);
   const top = Math.max(...bars.map((b) => b.fare.price), 1);
   const rest = POPULAR.filter(([from, to]) => !data?.fares[`${from}-${to}`]);
@@ -117,6 +119,8 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      <HomeDeals deals={deals} renderedOn={today} />
 
       <section className="sect" id="routes">
         <div className="nf-in">

@@ -1,4 +1,4 @@
-// Adds one to today's total for a route search or a click through to an airline.
+// Adds one to today's total for a route search, a click through to an airline, or a deal seen, copied or opened.
 // Stores totals only: no user, IP address, device or travel date.
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -16,8 +16,11 @@ export async function POST(req: NextRequest) {
 
   const e = await req.json().catch(() => null);
   const known = (c: unknown): c is string => typeof c === "string" && Object.hasOwn(AIRPORTS, c);
-  if (!e || !known(e.from) || !known(e.to) || e.from === e.to || (e.kind !== "search" && e.kind !== "click")) {
-    return NextResponse.json({ error: "Not a search or a click" }, { status: 400 });
+  const deal = typeof e?.kind === "string" && ["deal_view", "deal_copy", "deal_click"].includes(e.kind);
+  const [from, to] = deal ? String(e.route ?? "").split("-") : [e?.from, e?.to];
+  const home = deal && e.route === ""; // a deal on the home page has no route
+  if (!e || (!home && (!known(from) || !known(to) || from === to)) || (!deal && e.kind !== "search" && e.kind !== "click") || (deal && (typeof e.deal !== "string" || e.deal.length > 40))) {
+    return NextResponse.json({ error: "Not something we count" }, { status: 400 });
   }
   let site = "";
   if (e.kind === "click") {
@@ -29,7 +32,11 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     if ((session?.user as { role?: string } | undefined)?.role === "admin") return skip(); // our own testing isn't traffic
-    const at = { day: lagosToday(), kind: e.kind as string, route: `${e.from}-${e.to}`, site };
+    if (deal) {
+      if (!(await prisma.deal.count({ where: { id: e.deal, published: true } }))) return skip();
+      site = e.deal;
+    }
+    const at = { day: lagosToday(), kind: e.kind as string, route: home ? "" : `${from}-${to}`, site };
     // One statement, so two visitors at the same moment are both counted.
     await prisma.$executeRaw`insert into "DailyCount" (day, kind, route, site, n) values (${at.day}, ${at.kind}, ${at.route}, ${at.site}, 1)
       on conflict (day, kind, route, site) do update set n = "DailyCount".n + 1`;

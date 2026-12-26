@@ -16,8 +16,8 @@ export async function GET(req: NextRequest) {
   try {
     const since = addDays(lagosToday(), 1 - days);
     const [rows, first, airlines] = await Promise.all([
-      prisma.dailyCount.groupBy({ by: ["kind", "route", "site"], where: { day: { gte: since } }, _sum: { n: true } }),
-      prisma.dailyCount.findFirst({ orderBy: { day: "asc" }, select: { day: true } }),
+      prisma.dailyCount.groupBy({ by: ["kind", "route", "site"], where: { day: { gte: since }, kind: { in: ["search", "click"] } }, _sum: { n: true } }),
+      prisma.dailyCount.findFirst({ where: { kind: { in: ["search", "click"] } }, orderBy: { day: "asc" }, select: { day: true } }),
       prisma.airline.findMany({ select: { name: true, iata: true, logo: true } }),
     ]);
     const bySite = new Map(airlines.map((a) => [siteKey(a), a]));

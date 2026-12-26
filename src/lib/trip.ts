@@ -39,7 +39,7 @@ export function parseQuery(sp: { get(k: string): string | null }): Query | null 
   const ret = trip === "return" ? sp.get("return") || "" : "";
   return { trip: isDate(ret) ? "return" : "oneway", from, to, depart, ret: isDate(ret) ? ret : "", pax, legs: [] };
 }
-const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T12:00:00Z"));
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T12:00:00Z"));
 
 export function queryToUrl(q: Query) {
   const p = new URLSearchParams({ trip: q.trip, pax: String(q.pax) });
