@@ -102,6 +102,7 @@ function Flights() {
           {!result ? <Waiting />
             : leg.date < today ? <Empty title="That day has passed" body="Pick today or a later day." action="See today's flights" onAction={() => moveTo(today)} />
             : result.failed ? <Empty title="We couldn't load flights" body="Something went wrong on our side. Your search is still here." action="Try again" onAction={() => setTries(tries + 1)} />
+            : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines' sites didn't answer, so there may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
             : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We found nothing from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
             : <DayFlights flights={result.flights} live={result.live} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
         </div>

@@ -7,7 +7,8 @@ export interface Flight {
   bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null; airlineOpens?: "results" | "route" | "home";
   fares?: { source: "google" | "airline"; price: number; priceUsd?: number | null; checkedAt?: string | null }[];
 }
-export interface LegResult { flights: Flight[]; live: boolean; failed: boolean }
+/** unsure: nothing found, but a source didn't answer, so we can't say there are no flights. */
+export interface LegResult { flights: Flight[]; live: boolean; failed: boolean; unsure?: boolean }
 
 export async function searchLeg(leg: { from: string; to: string; date: string }, pax: number, signal: AbortSignal): Promise<LegResult> {
   try {
@@ -15,7 +16,9 @@ export async function searchLeg(leg: { from: string; to: string; date: string },
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || "Search failed");
     const now = new Date().toISOString();
-    return { flights: ((data.flights ?? []) as Flight[]).filter((f) => f.departureTime > now), live: data.source === "live", failed: false };
+    const flights = ((data.flights ?? []) as Flight[]).filter((f) => f.departureTime > now);
+    const sources = ((data.providers ?? []) as { ok: boolean }[]);
+    return { flights, live: data.source === "live", failed: false, unsure: !flights.length && sources.some((s) => !s.ok) };
   } catch (e) {
     if (signal.aborted) throw e;
     return { flights: [], live: false, failed: true };

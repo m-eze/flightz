@@ -18,6 +18,8 @@ const POPULAR: [string, string][] = [
   ["LOS", "ABV"], ["ABV", "LOS"], ["LOS", "PHC"], ["LOS", "ENU"],
   ["ABV", "PHC"], ["LOS", "QOW"], ["KAN", "ABV"], ["LOS", "QUO"],
 ];
+// The airlines a search covers, by our airline code: from Google Flights, their own sites or their timetable.
+const SEARCHED = ["P4", "W3", "QI", "U5", "VK", "Q9", "N2", "VM", "RN", "EE"];
 const BOARD: [string, string] = ["LOS", "ABV"];
 
 type HomeData = {
@@ -31,9 +33,7 @@ const searchUrl = (from: string, to: string, date: string) => `/flights?trip=one
 async function getHomeData(today: string): Promise<HomeData | null> {
   try {
     const [airlines, dbFares, cache] = await Promise.all([
-      prisma.$queryRaw<{ name: string; logo: string | null }[]>`
-        select a.name, a.logo from "Flight" f join "Airline" a on a.id = f."airlineId"
-        where f."departureTime" >= (now() at time zone 'UTC') group by a.name, a.logo order by count(*) desc`,
+      prisma.airline.findMany({ where: { iata: { in: SEARCHED } }, select: { name: true, logo: true, iata: true } }),
       // The cheapest stored fare on each route, with its day (Lagos time) and where it came from.
       prisma.$queryRaw<{ route: string; price: number; date: string; source: string }[]>`
         select distinct on (1) o.code || '-' || d.code route, f.price::int price,
@@ -65,6 +65,7 @@ async function getHomeData(today: string): Promise<HomeData | null> {
       for (const f of dedupe(flights)) { const s = shownFare(f); if (s) consider(route, { price: s.price, date, confirmed: s.confirmed }); }
     }
 
+    airlines.sort((a, b) => SEARCHED.indexOf(a.iata!) - SEARCHED.indexOf(b.iata!));
     return { airlines, fares, board: await getBoard(days, today) };
   } catch (e) {
     console.error("home data", e);
