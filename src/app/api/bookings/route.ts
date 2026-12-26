@@ -14,13 +14,19 @@ function generateRef(): string {
 // GET /api/bookings — list bookings
 // - Authenticated users see their own bookings
 // - Admin users see all bookings
-// - ?ref=NFL-XXXXXX searches by booking reference (public — no auth needed)
+// - ?ref=NFL-XXXXXX finds one booking, for its owner or an admin only (it holds contact details)
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const ref = searchParams.get("ref");
 
-    // If searching by reference, no auth required (public lookup)
+    const session = await auth();
+    const userId = (session?.user as any)?.id;
+    const role = (session?.user as any)?.role;
+    if (!userId && role !== "admin") {
+      return NextResponse.json({ error: "Sign in to see your bookings." }, { status: 401 });
+    }
+
     if (ref) {
       const booking = await prisma.booking.findUnique({
         where: { bookingReference: ref.toUpperCase() },
@@ -48,7 +54,8 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      if (!booking) {
+      // Someone else's booking gets the same answer as a wrong reference, so references can't be probed.
+      if (!booking || (role !== "admin" && booking.userId !== userId)) {
         return NextResponse.json({ error: "Booking not found" }, { status: 404 });
       }
 
@@ -73,20 +80,8 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Otherwise: list bookings scoped by user
-    const session = await auth();
-    const userId = (session?.user as any)?.id;
-    const role = (session?.user as any)?.role;
-
-    const where: any = {};
-
-    // Non-admin users only see their own bookings
-    if (role !== "admin") {
-      if (!userId) {
-        return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-      }
-      where.userId = userId;
-    }
+    // Otherwise: list bookings. Non-admin users only see their own.
+    const where: any = role === "admin" ? {} : { userId };
 
     const bookings = await prisma.booking.findMany({
       where,

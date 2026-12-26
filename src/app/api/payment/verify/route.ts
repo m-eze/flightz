@@ -1,3 +1,4 @@
+import { BOOKING_OFF_MESSAGE, ON_SITE_BOOKING } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
 import { sendBookingConfirmationEmail } from "@/lib/email";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY || "";
 
 export async function POST(req: NextRequest) {
+  if (!ON_SITE_BOOKING) return NextResponse.json({ error: BOOKING_OFF_MESSAGE }, { status: 403 });
   try {
     const { reference } = await req.json();
 
