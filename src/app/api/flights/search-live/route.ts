@@ -2,10 +2,12 @@
 // Live flight search across configured suppliers (FLIGHT_PROVIDERS), falling back
 // to our own database. Supplier logic lives in src/lib/flight-providers/.
 // Query: from, to, depart (YYYY-MM-DD), pax, sort (price|duration|departure), airline (Airline.id)
+// stream=1 answers with one JSON object per line: first, if Google is slow, the flights found so far
+// ("partial": true), then the full answer.
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { searchFlights, byPrice, type LiveFlight } from "@/lib/flight-providers";
+import { searchFlights, byPrice, type LiveFlight, type SearchResult } from "@/lib/flight-providers";
 import { airlineLink } from "@/lib/airline-sites";
 
 export const dynamic = "force-dynamic";
@@ -47,24 +49,50 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const result = await searchFlights({ from, to, depart, pax }, req.headers.get("x-forwarded-for")?.split(",")[0].trim() || undefined);
-    await linkAirlines(result.flights);
-    for (const f of result.flights) {
-      const link = airlineLink(f.airline, { from, to, date: depart, pax });
-      f.airlineUrl = link?.url ?? null;
-      f.airlineOpens = link?.opens;
+    const finish = async (result: SearchResult) => {
+      await linkAirlines(result.flights);
+      for (const f of result.flights) {
+        const link = airlineLink(f.airline, { from, to, date: depart, pax });
+        f.airlineUrl = link?.url ?? null;
+        f.airlineOpens = link?.opens;
+      }
+
+      // Airlines present in the results, before filtering (so the filter keeps its options)
+      const airlines = [
+        ...new Map(result.flights.map((f) => [f.airline.id ?? f.airline.name, f.airline])).values(),
+      ].sort((a, b) => a.name.localeCompare(b.name));
+
+      const flights = result.flights
+        .filter((f) => !airlineFilter || f.airline.id === airlineFilter)
+        .sort(SORTS[sort] ?? SORTS.price);
+
+      return { ...result, flights, total: flights.length, airlines };
+    };
+
+    const visitor = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || undefined;
+    if (searchParams.get("stream") !== "1") {
+      return NextResponse.json(await finish(await searchFlights({ from, to, depart, pax }, visitor)));
     }
 
-    // Airlines present in the results, before filtering (so the filter keeps its options)
-    const airlines = [
-      ...new Map(result.flights.map((f) => [f.airline.id ?? f.airline.name, f.airline])).values(),
-    ].sort((a, b) => a.name.localeCompare(b.name));
-
-    const flights = result.flights
-      .filter((f) => !airlineFilter || f.airline.id === airlineFilter)
-      .sort(SORTS[sort] ?? SORTS.price);
-
-    return NextResponse.json({ ...result, flights, total: flights.length, airlines });
+    const lines = new ReadableStream<Uint8Array>({
+      async start(out) {
+        const send = (o: object) => { try { out.enqueue(new TextEncoder().encode(JSON.stringify(o) + "\n")); } catch { /* the visitor left */ } };
+        let first = Promise.resolve();
+        try {
+          const result = await searchFlights({ from, to, depart, pax }, visitor, (early) => {
+            first = finish(early).then((r) => send({ ...r, partial: true })).catch((e) => console.warn("Early results", e));
+          });
+          const full = await finish(result);
+          await first; // the early lines must never follow the full answer
+          send(full);
+        } catch (error) {
+          console.error("Search error:", error);
+          send({ error: "Search failed" });
+        }
+        try { out.close(); } catch { /* already closed */ }
+      },
+    });
+    return new Response(lines, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
   } catch (error) {
     console.error("Search error:", error);
     return NextResponse.json({ error: "Search failed" }, { status: 500 });

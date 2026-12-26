@@ -53,9 +53,9 @@ function Flights() {
     counted.current = now.map(id);
     // Each flight's results show as soon as they arrive; a slow leg doesn't hold up the others.
     legsOf(q).forEach(async (l, i) => {
+      const show = (res: LegResult) => { if (!stop.signal.aborted) setFound((was) => ({ key, legs: { ...(was?.key === key ? was.legs : {}), [i]: res } })); };
       try {
-        const res = l.date < lagosToday() ? { flights: [], live: true, failed: false } : await searchLeg(l, q.pax, stop.signal);
-        if (!stop.signal.aborted) setFound((was) => ({ key, legs: { ...(was?.key === key ? was.legs : {}), [i]: res } }));
+        show(l.date < lagosToday() ? { flights: [], live: true, failed: false } : await searchLeg(l, q.pax, stop.signal, show));
       } catch { /* search replaced by a newer one */ }
     });
     return () => stop.abort();
@@ -121,7 +121,7 @@ function Flights() {
             : result.failed ? <Empty title="We couldn't load flights" body="Something went wrong on our side. Your search is still here." action="Try again" onAction={() => setTries(tries + 1)} />
             : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines' sites didn't answer, so there may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
             : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We found nothing from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
-            : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
+            : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pending={!!result.pending} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} onBook={setBooking} />}
         </div>
       )}
       {booking && <HandOff flight={booking} deals={dealsOn(booking)} pax={query!.pax} next={nextLeg} onClose={() => setBooking(null)} />}

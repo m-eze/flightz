@@ -27,16 +27,19 @@ const SORTS: Record<Sort, (a: Row, b: Row) => number> = {
 const FIRST = 12; // tickets shown before "Show all"
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function DayFlights({ flights, dealsOn, live, pax, start, onBook }: {
-  flights: Flight[]; dealsOn: (f: Flight) => Deal[]; live: boolean; pax: number; start: string | null; onBook: (f: Flight) => void;
+export default function DayFlights({ flights, dealsOn, live, pending, pax, start, onBook }: {
+  flights: Flight[]; dealsOn: (f: Flight) => Deal[]; live: boolean; pending: boolean; pax: number; start: string | null; onBook: (f: Flight) => void;
 }) {
   const [part, setPart] = useState<Part>("");
   const [sure, setSure] = useState(false);
   const [airline, setAirline] = useState("");
   const [sort, setSort] = useState<Sort>("price");
-  const [picked, setPicked] = useState<string | null>(() => flights.find((f) => f.flightNumber === start)?.id ?? null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const started = flights.find((f) => f.flightNumber === start)?.id ?? null; // from a link; it may only arrive with Google's flights
+  const picked = chosen ?? started;
   const [hover, setHover] = useState<string | null>(null);
-  const [all, setAll] = useState(!!picked);
+  const [everything, setAll] = useState(false);
+  const all = everything || !!started;
 
   const { rows, bare } = useMemo(() => {
     const rows: Row[] = [], bare: Flight[] = [];
@@ -61,11 +64,11 @@ export default function DayFlights({ flights, dealsOn, live, pax, start, onBook 
     if (!list.some((r) => r.f.id === id)) reset();
     setAll(true);
     if (id === picked) document.getElementById(`t-${id}`)?.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
-    setPicked(id);
+    setChosen(id);
   };
 
   const hot = hover ?? picked, told = rows.find((r) => r.f.id === hot);
-  const n = flights.length, count = `${n} flight${n === 1 ? "" : "s"}`;
+  const n = flights.length, count = `${n} flight${n === 1 ? "" : "s"}${pending ? " so far" : ""}`;
   const title = best ? `${count}. ${shortName(best.f.airline.name)} at ${clock(best.f.departureTime)} has the lowest confirmed fare.`
     : cheapest.length ? `${count}. The lowest estimate is ${naira(cheapest[0].fare.price)}.` : `${count}, but no fares yet.`;
 
@@ -85,7 +88,8 @@ export default function DayFlights({ flights, dealsOn, live, pax, start, onBook 
             dots={rows.map((r) => ({ id: r.f.id, hour: r.hour, price: r.fare.price, confirmed: r.fare.confirmed, dimmed: !fits(r) }))}
             best={best && { id: best.f.id, text: `${naira(best.fare.price)}, ${shortName(best.f.airline.name)}` }} />
         )}
-        {!live && <p className="note">We couldn&apos;t reach Google Flights or the airlines just now. Times below may be out of date, so check with the airline before you plan around them.</p>}
+        <p className={pending ? "more" : "sr-only"} role="status">{pending ? <><i aria-hidden="true" />Still checking for more flights and fares</> : "All flights loaded"}</p>
+        {!live && !pending && <p className="note">We couldn&apos;t reach Google Flights or the airlines just now. Times below may be out of date, so check with the airline before you plan around them.</p>}
       </section>
 
       {rows.length > 0 && (
