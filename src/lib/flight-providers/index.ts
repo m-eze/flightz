@@ -105,7 +105,7 @@ const lagosDate = (iso: string) => new Date(Date.parse(iso) + 3600e3).toISOStrin
 function faresOf(f: LiveFlight): Fare[] {
   if (f.price == null) return [];
   if (f.source === "serpapi") return [{ source: "google", price: f.price, priceUsd: f.priceUsd ?? null, checkedAt: null }];
-  if (f.source === "airline-sites") return [{ source: "airline", price: f.price, checkedAt: null }];
+  if (f.source === "airline-sites") return [{ source: "airline", price: f.price, checkedAt: null, ...(f.cabin && { cabin: f.cabin }) }];
   if (f.source === "database" && f.fareSource) return [{ source: f.fareSource, price: f.price, checkedAt: f.fareCheckedAt ?? null }];
   return [];
 }
@@ -155,11 +155,34 @@ export function forParty(flights: LiveFlight[], pax: number): LiveFlight[] {
   });
 }
 
+const GROUP_TIMEOUT_MS = 10_000;
+
+/**
+ * Some airlines' fares are for one traveller. When the seats left at such a fare can't take the
+ * whole party, ask that airline again for all of them: the next fare up is often on sale only then.
+ * If it doesn't answer, those flights are listed without its fare rather than with one they can't buy.
+ */
+async function priceForGroup(p: FlightProvider, flights: LiveFlight[], params: SearchParams): Promise<LiveFlight[]> {
+  const { from, to, depart, pax } = params;
+  const tooFew = (f: LiveFlight) => !f.offers && f.availableSeats != null && f.availableSeats < pax;
+  const short = p.searchAirline ? [...new Set(flights.filter(tooFew).map((f) => f.airline.iata))] : [];
+  const groups = await Promise.all(short.map(async (iata) => {
+    const own = flights.filter((f) => f.airline.iata === iata), key = `${p.id}:${from}-${to}:${depart}:${iata}x${pax}`;
+    const hit = await cacheGet(key);
+    if (hit) return hit;
+    const r = await runProvider({ ...p, id: `${p.id} ${iata} x${pax}`, search: (q, signal) => p.searchAirline!(iata, q, signal) }, params, GROUP_TIMEOUT_MS);
+    if (!r.flights.length) return own.map((f) => (tooFew(f) ? { ...f, price: null, availableSeats: null } : f));
+    await cachePut(key, r.flights);
+    return r.flights;
+  }));
+  return [...flights.filter((f) => !short.includes(f.airline.iata)), ...groups.flat()];
+}
+
 async function runCached(p: FlightProvider, params: SearchParams, visitor: string) {
   const key = `${p.id}:${params.from}-${params.to}:${params.depart}`;
   const hit = await cacheGet(key);
   if (hit) {
-    const flights = forParty(hit, params.pax);
+    const flights = forParty(await priceForGroup(p, hit, params), params.pax);
     return { flights, outcome: { provider: p.id, ok: true, count: flights.length, ms: 0, cached: true } };
   }
   const paid = p.id === "serpapi";
@@ -168,7 +191,7 @@ async function runCached(p: FlightProvider, params: SearchParams, visitor: strin
   const r = await runProvider(p, params);
   if (r.outcome.ok) await cachePut(key, r.flights); // cache empty answers too: they cost a search
   else if (paid) await pauseGoogle(params);
-  const flights = forParty(r.flights, params.pax);
+  const flights = forParty(await priceForGroup(p, r.flights, params), params.pax);
   return { flights, outcome: { ...r.outcome, count: flights.length } };
 }
 

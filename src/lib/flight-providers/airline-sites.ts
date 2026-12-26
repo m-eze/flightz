@@ -7,7 +7,7 @@
 //   - ValueJet (VK): its own JSON API (api.flyvaluejet.com).
 // Air Peace, Arik, Ibom and Aero use Hitit Crane behind Cloudflare (403 to scripts),
 // and Green Africa's site blocks scripts too; those get Google fares or a link.
-import type { FlightProvider, LiveFlight, SearchParams } from "./types";
+import type { Cabin, FlightProvider, LiveFlight, SearchParams } from "./types";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -27,7 +27,7 @@ const addDay = (date: string) => new Date(Date.parse(date + "T12:00:00Z") + 864e
 // "UN0504" -> "UN504", "R42009" stays (the code is 2 chars)
 const normNumber = (n: string) => n.slice(0, 2) + n.slice(2).replace(/^0+(?=\d)/, "");
 
-function flight(site: Site, p: { number: string; from: string; to: string; dep: string; arr: string; price: number; seats?: number | null; aircraft?: string | null }): LiveFlight {
+function flight(site: Site, p: { number: string; from: string; to: string; dep: string; arr: string; price: number; seats?: number | null; cabin?: Cabin; aircraft?: string | null }): LiveFlight {
   return {
     id: `site-${p.number}-${p.dep.replace(/\D/g, "").slice(0, 12)}`,
     flightNumber: p.number,
@@ -40,6 +40,7 @@ function flight(site: Site, p: { number: string; from: string; to: string; dep: 
     price: p.price,
     currency: "NGN",
     availableSeats: p.seats ?? null,
+    ...(p.cabin && { cabin: p.cabin }),
     aircraft: p.aircraft ?? null,
     source: "airline-sites",
     bookable: false,
@@ -50,7 +51,16 @@ function flight(site: Site, p: { number: string; from: string; to: string; dep: 
   };
 }
 
-async function videcom(site: (typeof VIDECOM)[number], { from, to, depart }: SearchParams, signal: AbortSignal): Promise<LiveFlight[]> {
+/** The class a flight's headline fare belongs to: its cabin, and the seats left ("Only 3 seats left"; nothing is said above 9). */
+export function videcomClass(row: string, price: number): { cabin?: Cabin; seats: number | null } {
+  const panel = row.split(/(?=<div tabindex='0' class="panel )/).slice(1)
+    .find((p) => !/^[^>]*\bdisabled\b/.test(p) && p.includes(`data-original-amount='${price}'`));
+  const name = panel?.match(/data-classband="([^"]*)"/)?.[1] ?? "", seats = panel?.match(/Only (\d+) seats? left/i)?.[1];
+  const cabin = /business/i.test(name) ? "Business" : /premium/i.test(name) ? "Premium economy" : undefined;
+  return { ...(cabin && { cabin }), seats: seats ? Number(seats) : null };
+}
+
+async function videcom(site: (typeof VIDECOM)[number], { from, to, depart, pax }: SearchParams, signal: AbortSignal): Promise<LiveFlight[]> {
   const jar = new Map<string, string>();
   const headers = (extra: Record<string, string> = {}) => ({ "user-agent": UA, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "), ...extra });
   const keep = (r: Response) => {
@@ -78,7 +88,7 @@ async function videcom(site: (typeof VIDECOM)[number], { from, to, depart }: Sea
   const [y, m, d] = depart.split("-");
   const ok = await ws("GetFlightAvailability", {
     FormData: { x: 0, y: 0, rqtm, Origin: [from], VarsSessionID: sid, IsOpenReturn: false, Destination: [to], DepartureDate: [`${d}-${MON[+m - 1]}-${y}`],
-      ReturnDate: null, Currency: "NGN", DisplayCurrency: "", Adults: "1", Children: "0", SmallChildren: 0, Seniors: 0, Students: 0, Infants: "0",
+      ReturnDate: null, Currency: "NGN", DisplayCurrency: "", Adults: String(pax), Children: "0", SmallChildren: 0, Seniors: 0, Students: 0, Infants: "0",
       Youths: 0, Teachers: 0, SeatedInfants: 0, EVoucher: "", recaptcha: "SHOW", SearchUser: "PUBLIC", SearchSource: "requirementsBS" },
     IsMMBChangeFlightMode: false, IsRefineSerach: false,
   });
@@ -94,7 +104,7 @@ async function videcom(site: (typeof VIDECOM)[number], { from, to, depart }: Sea
     // Nonstop only (connections show "1 stop"/several legs), and only bookable fares.
     if (!num || times.length !== 2 || !price || !/Non-stop/i.test(row)) continue;
     const arrDate = times[1] < times[0] ? addDay(depart) : depart;
-    out.push(flight(site, { number: normNumber(num), from, to, dep: lagosIso(depart, times[0]), arr: lagosIso(arrDate, times[1]), price }));
+    out.push(flight(site, { number: normNumber(num), from, to, dep: lagosIso(depart, times[0]), arr: lagosIso(arrDate, times[1]), price, ...videcomClass(row, price) }));
   }
   return out;
 }
@@ -134,9 +144,13 @@ export const airlineSitesProvider: FlightProvider = {
   name: "Airline websites",
   isConfigured: () => true,
   async search(params, signal) {
-    const jobs = [...VIDECOM.map((s) => videcom(s, params, signal)), valuejet(params, signal)];
+    const jobs = [...VIDECOM.map((s) => videcom(s, { ...params, pax: 1 }, signal)), valuejet(params, signal)];
     const settled = await Promise.allSettled(jobs);
     for (const s of settled) if (s.status === "rejected") console.warn("[airline-sites]", s.reason instanceof Error ? s.reason.message : s.reason);
     return settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
+  },
+  async searchAirline(iata, params, signal) {
+    const site = VIDECOM.find((s) => s.iata === iata);
+    return site ? videcom(site, params, signal) : [];
   },
 };

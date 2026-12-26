@@ -192,7 +192,7 @@ html { scroll-padding-top: 20px; }
     .al { font-size: 14px; color: var(--mute); margin-top: 6px; }
     .tm { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; gap: 14px; align-items: center; b { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; } small { font-size: 14px; color: var(--mute); } }
     .way { text-align: center; font-size: 14px; color: var(--mute); i { display: block; height: 2px; background: var(--line); margin-block: 5px; } }
-    .pr { font-size: 28px; font-weight: 800; line-height: 1; } .src { font-size: 14px; color: var(--mute); line-height: 1.4; margin-top: 4px; a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; } }
+    .pr { font-size: 28px; font-weight: 800; line-height: 1; } .cabin { font-weight: 700; margin-top: 4px; } .src { font-size: 14px; color: var(--mute); line-height: 1.4; margin-top: 4px; a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; } }
     .tag { display: inline-block; background: var(--pepper); color: var(--char); border-radius: 6px; font-weight: 700; font-size: 13px; padding: 2px 8px; margin-bottom: 8px; }
   }
   .bk { border-radius: 12px; background: var(--dye); color: #fff; font-weight: 700; padding: 0 18px; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; &:hover { background: #3a2fd0; } }

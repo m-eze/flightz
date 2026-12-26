@@ -78,7 +78,7 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
         <h2>{title}</h2>
         {rows.length > 0 && (
           <p className="read">
-            {told ? <><b>{clock(told.f.departureTime)} {shortName(told.f.airline.name)} {told.f.flightNumber}</b>, {told.fare.confirmed ? `${naira(told.fare.price)} on the airline's site` : `${naira(told.fare.price)} on Google Flights`}.</>
+            {told ? <><b>{clock(told.f.departureTime)} {shortName(told.f.airline.name)} {told.f.flightNumber}</b>, {told.fare.confirmed ? `${naira(told.fare.price)}${told.fare.cabin ? ` for a ${told.fare.cabin.toLowerCase()} seat` : ""} on the airline's site` : `${naira(told.fare.price)} on Google Flights`}.</>
               : mixed ? "Each dot is a flight. Filled dots are fares from the airline's own site; rings are Google estimates."
               : best ? "Each dot is a flight, at the fare on the airline's own site." : "Each ring is a flight, at a Google Flights estimate."}
           </p>
@@ -150,6 +150,7 @@ function Ticket({ row: { f, fare }, on, tag, pax, deals, onBook }: { row: Row; o
         <div>
           {tag && <span className="tag">{tag}</span>}
           <p className="pr num">{naira(fare.price)}</p>
+          {fare.cabin && <p className="cabin">{fare.cabin} seat</p>}
           <p className="src">
             <FareMark confirmed={fare.confirmed} />{fare.confirmed ? `On ${shortName(f.airline.name)}'s site, ${when}` : fare.checkedAt ? `Google estimate, ${when}` : "Google estimate"}{pax > 1 && ", per person"}
             {fare.google != null && <><br /><a href={googleUrl(f)} target="_blank" rel="noopener noreferrer">Google shows {naira(fare.google)}</a></>}

@@ -24,6 +24,7 @@ export default function HandOff({ flight: f, deals, pax, next, onClose }: {
     ...(google || full ? [] : [["Date", dayLabel(lagosDay(f.departureTime), { weekday: "short", day: "numeric", month: "short", year: "numeric" })]] as [string, string][]),
     ["Flight", `${f.flightNumber}, ${clock(f.departureTime)}`],
     ["Travellers", String(pax)],
+    ...(fare?.cabin ? [["Seat", fare.cabin]] as [string, string][] : []),
     [pax > 1 ? "Expect to pay for all" : "Expect to pay", fare ? <>{naira(fare.price * pax)}{!fare.confirmed && <small>Google estimate, may differ</small>}</> : "Not known yet"],
   ];
 

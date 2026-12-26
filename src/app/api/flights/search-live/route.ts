@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const from = searchParams.get("from")?.toUpperCase();
     const to = searchParams.get("to")?.toUpperCase();
     const depart = searchParams.get("depart");
-    const pax = Math.max(1, parseInt(searchParams.get("pax") || "1", 10) || 1);
+    const pax = Math.min(9, Math.max(1, parseInt(searchParams.get("pax") || "1", 10) || 1)); // as in lib/trip.ts
     const sort = searchParams.get("sort") || "price";
     const airlineFilter = searchParams.get("airline") || "";
 

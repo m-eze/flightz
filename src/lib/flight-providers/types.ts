@@ -14,7 +14,10 @@ export interface Fare {
   price: number; // NGN per person
   priceUsd?: number | null;
   checkedAt?: string | null; // when we saw it (null = just now)
+  cabin?: Cabin; // set when the cheapest seat isn't in economy
 }
+
+export type Cabin = "Business" | "Premium economy";
 
 /** One fare class of a flight, and the seats left at that fare (null = not told). */
 export interface Offer { price: number; seats: number | null }
@@ -31,7 +34,8 @@ export interface LiveFlight {
   price: number | null; // null = the source lists the flight without a fare (book with the airline)
   priceUsd?: number | null; // original fare when converted from US dollars (Google Flights)
   currency: string; // "NGN"
-  availableSeats: number | null;
+  availableSeats: number | null; // at this price; null = not told, or plenty
+  cabin?: Cabin;
   aircraft: string | null;
   source: string; // provider id
   bookable: boolean; // true if the provider can book this offer
@@ -50,6 +54,8 @@ export interface FlightProvider {
   /** True when the env vars this provider needs are present. */
   isConfigured(): boolean;
   search(params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
+  /** One airline's flights, priced for the whole party. For providers whose search prices a single traveller. */
+  searchAirline?(iata: string, params: SearchParams, signal: AbortSignal): Promise<LiveFlight[]>;
 }
 
 export interface ProviderOutcome {

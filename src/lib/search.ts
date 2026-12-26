@@ -8,7 +8,7 @@ export interface Flight {
   origin: { code: string }; destination: { code: string };
   departureTime: string; arrivalTime: string; duration: number; aircraft: string | null;
   bookable?: boolean; bookingUrl?: string | null; airlineUrl?: string | null; airlineOpens?: "results" | "route" | "home";
-  fares?: { source: "google" | "airline"; price: number; priceUsd?: number | null; checkedAt?: string | null }[];
+  fares?: { source: "google" | "airline"; price: number; priceUsd?: number | null; checkedAt?: string | null; cabin?: string }[];
 }
 /**
  * unsure: nothing found, but a source didn't answer, so we can't say there are no flights.
