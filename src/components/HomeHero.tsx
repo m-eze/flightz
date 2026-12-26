@@ -59,7 +59,7 @@ export default function HomeHero({ renderedOn, airlines, fares }: { renderedOn: 
         <p className="hint" aria-live="polite">
           {q.trip === "multistop" ? "Tap cities in the order you'll visit them."
             : picking ? <>Leaving <b>{cityName(q.from)}</b>. Now tap where you&apos;re going.</>
-            : routes.length ? <><b>{cityName(q.from)} to {cityName(q.to)}</b>{fare && <>, from {fare.confirmed ? "" : "about "}<b>{naira(fare.price)}</b> one way</>}. Tap any two cities to change it.</>
+            : routes.length ? <><b>{cityName(q.from)} to {cityName(q.to)}</b>{fare && <>, from <b>{naira(fare.price)}</b> one way{fare.confirmed ? "" : " on Google Flights"}</>}. Tap any two cities to change it.</>
             : "Tap two cities to choose your route."}
         </p>
       </div>

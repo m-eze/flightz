@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AirlineLogo from "@/components/AirlineLogo";
 import DayChart from "@/components/DayChart";
+import { FareMark } from "@/components/Fare";
 import { shownFare, type ShownFare } from "@/lib/fares";
 import { googleUrl, shortName, type Flight } from "@/lib/search";
 import { cityName } from "@/lib/nigeria";
@@ -72,7 +73,7 @@ export default function DayFlights({ flights, live, pax, start, onBook }: {
         <h2>{title}</h2>
         {rows.length > 0 && (
           <p className="read">
-            {told ? <><b>{clock(told.f.departureTime)} {shortName(told.f.airline.name)} {told.f.flightNumber}</b>, {told.fare.confirmed ? `${naira(told.fare.price)} on the airline's site` : `about ${naira(told.fare.price)} on Google Flights`}.</>
+            {told ? <><b>{clock(told.f.departureTime)} {shortName(told.f.airline.name)} {told.f.flightNumber}</b>, {told.fare.confirmed ? `${naira(told.fare.price)} on the airline's site` : `${naira(told.fare.price)} on Google Flights`}.</>
               : mixed ? "Each dot is a flight. Filled dots are fares from the airline's own site; rings are Google estimates."
               : best ? "Each dot is a flight, at the fare on the airline's own site." : "Each ring is a flight, at a Google Flights estimate."}
           </p>
@@ -142,9 +143,9 @@ function Ticket({ row: { f, fare }, on, tag, pax, onBook }: { row: Row; on: bool
       <div className="b">
         <div>
           {tag && <span className="tag">{tag}</span>}
-          <p className="pr num">{fare.confirmed ? "" : "about "}{naira(fare.price)}</p>
+          <p className="pr num">{naira(fare.price)}</p>
           <p className="src">
-            {fare.confirmed ? `On ${shortName(f.airline.name)}'s site, ${when}` : fare.checkedAt ? `Google Flights, ${when}` : "From Google Flights"}{pax > 1 && ", per person"}
+            <FareMark confirmed={fare.confirmed} />{fare.confirmed ? `On ${shortName(f.airline.name)}'s site, ${when}` : fare.checkedAt ? `Google estimate, ${when}` : "Google estimate"}{pax > 1 && ", per person"}
             {fare.google != null && <><br /><a href={googleUrl(f)} target="_blank" rel="noopener noreferrer">Google shows {naira(fare.google)}</a></>}
           </p>
         </div>

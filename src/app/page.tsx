@@ -4,8 +4,9 @@ import { dedupe, type LiveFlight } from "@/lib/flight-providers";
 import { databaseProvider } from "@/lib/flight-providers/database";
 import { shownFare } from "@/lib/fares";
 import { cityName } from "@/lib/nigeria";
-import { addDays, clock, lagosToday, longDay, dayLabel, naira } from "@/lib/trip";
+import { addDays, clock, lagosToday, longDay, dayLabel } from "@/lib/trip";
 import AirlineLogo from "@/components/AirlineLogo";
+import { Fare, FareKey } from "@/components/Fare";
 import FlightBoard, { type BoardRow } from "@/components/FlightBoard";
 import HomeHero, { type RouteFare } from "@/components/HomeHero";
 import { Hem } from "@/components/Logo";
@@ -86,7 +87,7 @@ async function getBoard(days: Map<string, LiveFlight[]>, today: string): Promise
     .slice(0, 8)
     .map(({ f, s }) => ({
       no: f.flightNumber, airline: f.airline.name.replace(/\s+(Airways|Airlines|Contractors)$/i, ""), time: clock(f.departureTime),
-      fare: `${s.confirmed ? "" : "about "}${naira(s.price)}`, href: `${searchUrl(from, to, date)}&flight=${f.flightNumber}`,
+      price: s.price, confirmed: s.confirmed, href: `${searchUrl(from, to, date)}&flight=${f.flightNumber}`,
     }));
   return rows.length >= 4 ? { date, rows } : null;
 }
@@ -110,7 +111,7 @@ export default async function HomePage() {
           <div className="nf-in">
             <div className="head">
               <h2>{cityName(BOARD[0])} to {cityName(BOARD[1])}, first out</h2>
-              <p>The earliest flights with a fare on {longDay(data.board.date)}. Tap one to see it with the rest of the day.</p>
+              <p>The earliest flights with a fare on {longDay(data.board.date)}. Tap one to see it with the rest of the day. <FareKey fares={data.board.rows} /></p>
             </div>
             <FlightBoard rows={data.board.rows} />
           </div>
@@ -121,14 +122,14 @@ export default async function HomePage() {
         <div className="nf-in">
           <div className="head">
             <h2>What a seat costs</h2>
-            <p>The lowest one-way fare we&apos;ve found on each route for the days ahead. &ldquo;About&rdquo; means a Google Flights estimate.</p>
+            <p>The lowest one-way fare we&apos;ve found on each route for the days ahead. <FareKey fares={bars.map((b) => b.fare)} /></p>
           </div>
           <ul>
             {bars.map(({ from, to, fare }) => (
               <li key={from + to}>
                 <Link className="bar" href={searchUrl(from, to, fare.date)}>
                   <span>{cityName(from)} to {cityName(to)}</span>
-                  <span className="run"><em style={{ width: `${(fare.price / top) * 58}%` }} /><span className="num">{fare.confirmed ? "" : "about "}{naira(fare.price)} <small>{dayLabel(fare.date, { day: "numeric", month: "short" })}</small></span></span>
+                  <span className="run"><em style={{ width: `${(fare.price / top) * 58}%` }} /><span className="num"><Fare {...fare} /> <small>{dayLabel(fare.date, { day: "numeric", month: "short" })}</small></span></span>
                 </Link>
               </li>
             ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { clock, dayLabel, lagosDay, naira } from "@/lib/trip";
 import { googleUrl, shortName, type Flight } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
@@ -16,12 +16,12 @@ export default function HandOff({ flight: f, pax, next, onClose }: {
   const fare = shownFare(f), google = !f.airlineUrl;
   const site = google ? "Google Flights" : shortName(f.airline.name);
   const full = f.airlineOpens === "results";
-  const rows: [string, string][] = [
+  const rows: [string, ReactNode][] = [
     ...(google || full ? [] : [["Trip", "One way"]] as [string, string][]),
     ...(google || full ? [] : [["Date", dayLabel(lagosDay(f.departureTime), { weekday: "short", day: "numeric", month: "short", year: "numeric" })]] as [string, string][]),
     ["Flight", `${f.flightNumber}, ${clock(f.departureTime)}`],
     ["Travellers", String(pax)],
-    [pax > 1 ? "Expect to pay for all" : "Expect to pay", fare ? `${fare.confirmed ? "" : "about "}${naira(fare.price * pax)}` : "Not known yet"],
+    [pax > 1 ? "Expect to pay for all" : "Expect to pay", fare ? <>{naira(fare.price * pax)}{!fare.confirmed && <small>Google estimate, may differ</small>}</> : "Not known yet"],
   ];
 
   return (

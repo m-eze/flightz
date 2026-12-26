@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Fare } from "@/components/Fare";
+import { naira } from "@/lib/trip";
 
-export interface BoardRow { no: string; airline: string; time: string; fare: string; href: string }
+export interface BoardRow { no: string; airline: string; time: string; price: number; confirmed: boolean; href: string }
 
 /** Airport-style departures board: the times flip into place when it scrolls into view. */
 export default function FlightBoard({ rows }: { rows: BoardRow[] }) {
@@ -37,9 +39,9 @@ export default function FlightBoard({ rows }: { rows: BoardRow[] }) {
     <ul ref={ref}>
       {rows.map((r) => (
         <li key={r.no + r.time}>
-          <Link className="flap" href={r.href} aria-label={`${r.time}, ${r.airline} ${r.no}, ${r.fare}`}>
+          <Link className="flap" href={r.href} aria-label={`${r.time}, ${r.airline} ${r.no}, ${naira(r.price)}${r.confirmed ? "" : ", Google estimate"}`}>
             <span className="t" aria-hidden="true">{[...r.time].map((c, i) => <i key={i}>{c}</i>)}</span>
-            <span>{r.airline}</span><span className="no">{r.no}</span><span className="fare">{r.fare}</span>
+            <span>{r.airline}</span><span className="no">{r.no}</span><span className="fare"><Fare price={r.price} confirmed={r.confirmed} /></span>
           </Link>
         </li>
       ))}

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import DayFlights from "@/components/DayFlights";
+import { Fare } from "@/components/Fare";
 import HandOff from "@/components/HandOff";
 import { Hem, PLANE } from "@/components/Logo";
 import SiteFooter from "@/components/SiteFooter";
@@ -10,7 +11,7 @@ import TripSearch from "@/components/TripSearch";
 import { cityName } from "@/lib/nigeria";
 import { searchLeg, type Flight, type LegResult } from "@/lib/search";
 import { shownFare } from "@/lib/fares";
-import { addDays, dayLabel, lagosToday, legsOf, longDay, naira, parseQuery, queryToUrl, withLegDate, type Query } from "@/lib/trip";
+import { addDays, dayLabel, lagosToday, legsOf, longDay, parseQuery, queryToUrl, withLegDate, type Query } from "@/lib/trip";
 
 export default function FlightsPage() {
   return <Suspense fallback={<main className="nf"><div className="dyed" style={{ minHeight: 200 }} /></main>}><Flights /></Suspense>;
@@ -86,7 +87,7 @@ function Flights() {
                 const low = results?.[i]?.flights.map(shownFare).filter((x) => x !== null).sort((a, b) => a.price - b.price)[0];
                 return (
                   <button key={i} type="button" aria-pressed={i === at} onClick={() => setActive(i)}>
-                    <b>{l.label}</b><span className="num">{dayLabel(l.date)}{low && `, from ${low.confirmed ? "" : "about "}${naira(low.price)}`}</span>
+                    <b>{l.label}</b><span className="num">{dayLabel(l.date)}{low && <>, from <Fare price={low.price} confirmed={low.confirmed} /></>}</span>
                   </button>
                 );
               })}

@@ -44,6 +44,10 @@ html { scroll-padding-top: 20px; }
   button:not(:disabled), select, summary { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--pepper); outline-offset: 3px; border-radius: 6px; }
   .num { font-variant-numeric: tabular-nums; }
+  /* Where a fare comes from: solid = the airline's own, ring = Google estimate (same as the results chart) */
+  .mk { display: inline-block; flex: none; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; border: 2.5px solid currentColor; background: currentColor; &.hollow { background: none; } }
+  .ft { position: relative; white-space: nowrap; } /* relative keeps its screen-reader text inside scrolling rows */
+  .key { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 6px; font-size: 15px; }
   .dyed { background: var(--dye); color: #fff; }
   > header { margin-top: -1px; }
 
@@ -141,7 +145,7 @@ html { scroll-padding-top: 20px; }
   }
   .legs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 14px; scrollbar-width: none;
     button { flex: none; text-align: left; border-radius: 14px; padding: 9px 16px; background: #ffffff1a; }
-    b, span { display: block; white-space: nowrap; } span { font-size: 14px; color: var(--haze); }
+    b, .num { display: block; white-space: nowrap; } span { font-size: 14px; color: var(--haze); }
     [aria-pressed="true"] { background: #fff; color: var(--dye); span { color: #565380; } } }
   .days { display: grid; grid-template-columns: 44px repeat(5, minmax(0, 1fr)) 44px; padding-bottom: 6px;
     button { min-height: 52px; font-size: 15px; border-radius: 12px; line-height: 1.25; color: var(--haze); }
@@ -188,7 +192,7 @@ html { scroll-padding-top: 20px; }
     &::backdrop { background: #0f0b4acc; }
     .hd { background: var(--dots) var(--dye); color: #fff; padding: 22px 26px; h2 { font-size: 28px; } p { color: var(--haze); margin-top: 4px; } }
     .bd { padding: 18px 26px 22px; }
-    dl { margin: 10px 0 16px; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-bottom: 1px solid var(--line); } dt { color: var(--mute); } dd { font-weight: 800; text-align: right; }
+    dl { margin: 10px 0 16px; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-bottom: 1px solid var(--line); } dt { color: var(--mute); } dd { font-weight: 800; text-align: right; small { display: block; font-weight: 400; font-size: 14px; color: var(--mute); } }
     .out { display: block; text-align: center; background: var(--pepper); color: var(--char); font-weight: 800; border-radius: 14px; padding: 14px; } .out:hover { background: #ff6b4b; }
     .x { width: 100%; min-height: 44px; margin-top: 6px; color: var(--mute); } .next { width: 100%; margin-top: 10px; }
   }
