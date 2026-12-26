@@ -1,0 +1,51 @@
+# Daily flight update: timetables, airline fares and Google Flights (scripts/nflightz-updater.mjs).
+# Needs two repository secrets: DATABASE_URL and SERPAPI_KEY.
+# Run by hand: Actions > Update flights > Run workflow.
+name: Update flights
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 06:17 in Lagos
+  workflow_dispatch:
+    inputs:
+      practice:
+        description: Practice run (changes nothing)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-flights # never two at once
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Update flights
+        shell: bash # stops on errors, also inside the pipe
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          GOOGLE_FLIGHTS_SYNC: "on"
+          PRACTICE: ${{ inputs.practice && '--dry-run' || '' }}
+        run: |
+          # These logs are public: hide the database's address and password on their own too.
+          node -e 'const u = new URL(process.env.DATABASE_URL); for (const s of [u.hostname, u.password, decodeURIComponent(u.password)]) if (s) console.log("::add-mask::" + s)'
+          node scripts/nflightz-updater.mjs $PRACTICE | tee report.txt
+      - name: Show the report
+        if: always()
+        shell: bash
+        run: |
+          { echo '```'; cat report.txt 2>/dev/null || echo 'No report: the run stopped before the update.'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
