@@ -10,7 +10,7 @@
 // (Ibom is far pricier than our general bands). Shown as "est. fare" in the UI.
 //
 // Usage: node scripts/ibom-air-timetable.mjs [--dry-run]   (also run by nflightz-updater.mjs)
-import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
+import { connect } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { syncTimetable, nextDates, rnd } from './timetable-sync.mjs';
@@ -68,6 +68,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
   }
   const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10); // Lagos date
-  const r = await syncIbomAir({ sql: neon(process.env.DATABASE_URL), dry: process.argv.includes('--dry-run'), today });
+  const r = await syncIbomAir({ sql: connect(process.env.DATABASE_URL), dry: process.argv.includes('--dry-run'), today });
   console.log(JSON.stringify(r, null, 1));
 }

@@ -3,7 +3,7 @@
 // Configured providers are queried in parallel with a per-provider timeout; results
 // are merged and de-duplicated (cheapest offer wins). If no live provider returns
 // anything, we fall back to our own database so search never comes back empty.
-import { databaseProvider } from "./database";
+import { databaseProvider, isGoogleRow } from "./database";
 import { mockProvider } from "./mock";
 import { serpapiProvider } from "./serpapi";
 import { airlineSitesProvider } from "./airline-sites";
@@ -40,7 +40,7 @@ async function cachePut(key: string, flights: LiveFlight[]) {
     await prisma.liveSearchCache.upsert({
       where: { key },
       create: { key, payload, expiresAt },
-      update: { payload, expiresAt },
+      update: { payload, expiresAt, createdAt: new Date() }, // createdAt = when the fares were checked
     });
   } catch (e) {
     console.warn("[flight-providers] cache write failed", e instanceof Error ? e.message : e);
@@ -174,7 +174,9 @@ export async function searchFlights(params: SearchParams) {
     flights = dedupe(db.flights);
   } else {
     // Timetable airlines' DB rows are real flights (often bookable here); merge them in.
-    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()));
+    // Flights stored from Google fill in when Google itself gave no answer (e.g. quota used up).
+    const googleLive = flights.some((f) => f.source === "serpapi");
+    const real = db.flights.filter((f) => TIMETABLE_AIRLINES.has(f.airline.iata.toUpperCase()) || (!googleLive && isGoogleRow(f.id)));
     flights = dedupe([...flights, ...real]);
   }
 

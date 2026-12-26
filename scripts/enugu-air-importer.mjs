@@ -11,7 +11,7 @@
 //
 // Usage: node scripts/enugu-air-importer.mjs [--dry-run]
 // Also called by scripts/nflightz-updater.mjs (daily cron).
-import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
+import { connect } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -71,6 +71,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     }
   }
   const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10); // Lagos date
-  const r = await syncEnuguAir({ sql: neon(process.env.DATABASE_URL), dry: process.argv.includes('--dry-run'), today });
+  const r = await syncEnuguAir({ sql: connect(process.env.DATABASE_URL), dry: process.argv.includes('--dry-run'), today });
   console.log(JSON.stringify(r, null, 1));
 }

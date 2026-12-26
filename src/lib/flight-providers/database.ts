@@ -3,6 +3,11 @@
 import { prisma } from "@/lib/prisma";
 import type { FlightProvider, LiveFlight, SearchParams } from "./types";
 
+/** We sell only at the airline's own fare. Google fares are shown with a link, never sold. */
+export const isSellable = (f: { priceSource: string | null }) => f.priceSource === "airline";
+/** Real flights stored from Google Flights by scripts/google-flights.mjs. */
+export const isGoogleRow = (id: string) => id.startsWith("gf_");
+
 export const databaseProvider: FlightProvider = {
   id: "database",
   name: "NFlightz database",
@@ -44,10 +49,10 @@ export const databaseProvider: FlightProvider = {
       fareSource: (f.priceSource as "airline" | "google" | null) ?? null,
       fareCheckedAt: f.priceCheckedAt?.toISOString() ?? null,
       currency: f.currency,
-      availableSeats: f.availableSeats,
+      availableSeats: isGoogleRow(f.id) ? null : f.availableSeats, // Google doesn't tell us seats
       aircraft: f.aircraft ?? null,
       source: "database",
-      bookable: !!f.priceSource, // our own /flights/[id]/book flow, only at a real fare
+      bookable: isSellable(f), // our own /flights/[id]/book flow
     }));
   },
 };

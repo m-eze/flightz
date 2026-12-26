@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isSellable } from "@/lib/flight-providers/database";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -169,10 +170,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Only sell at a real fare (airline website or Google Flights), never at a placeholder price.
-    const unpriced = flights.find((f) => !f!.priceSource);
+    // Only sell at the airline's own fare, never at a Google Flights fare or a placeholder price.
+    const unpriced = flights.find((f) => !isSellable(f!));
     if (unpriced) {
-      return NextResponse.json({ error: `${unpriced.flightNumber} has no confirmed fare. Please book it on the airline's website.` }, { status: 400 });
+      return NextResponse.json({ error: `${unpriced.flightNumber} can't be booked here. Please book it on the airline's website.` }, { status: 400 });
     }
 
     const totalPrice = flights.reduce((sum, f) => sum + f!.price * passengers, 0);

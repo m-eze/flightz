@@ -38,8 +38,8 @@ async function getHomeData(): Promise<HomeData | null> {
         select o.code || '-' || d.code route, min(f.price)::int price from "Flight" f
         join "Airport" o on o.id = f."originId" join "Airport" d on d.id = f."destinationId"
         where f."departureTime" >= (now() at time zone 'UTC') and f."priceSource" is not null group by 1`,
-      // Real Google Flights fares we've fetched for upcoming dates
-      prisma.liveSearchCache.findMany({ where: { key: { startsWith: "serpapi:" } }, select: { key: true, payload: true } }),
+      // Real Google Flights fares fetched in the last 7 days, for upcoming dates
+      prisma.liveSearchCache.findMany({ where: { key: { startsWith: "serpapi:" }, createdAt: { gte: new Date(Date.now() - 7 * 864e5) } }, select: { key: true, payload: true } }),
     ]);
 
     const fares: Record<string, Fare> = {};

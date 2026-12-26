@@ -3,28 +3,35 @@
 // Writes to the Prisma "Flight" table (the one the app reads). Idempotent: tops up
 // each airline/route/day to a target frequency, never duplicating existing flights.
 // Usage: node scripts/nflightz-updater.mjs [--dry-run]
-import { neon } from '../node_modules/@neondatabase/serverless/index.mjs';
+import { connect } from './db.mjs';
 import { randomUUID } from 'node:crypto';
 import { syncEnuguAir } from './enugu-air-importer.mjs';
 import { syncIbomAir } from './ibom-air-timetable.mjs';
-import { syncEnuguFares, syncGoogleFares } from './real-fares.mjs';
+import { syncEnuguFares } from './real-fares.mjs';
+import { syncGoogleFlights } from './google-flights.mjs';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const DRY = process.argv.includes('--dry-run');
-// DATABASE_URL from env, else from .env.local at the project root (never hardcode secrets)
-if (!process.env.DATABASE_URL) {
-  try {
-    const envFile = fileURLToPath(new URL('../.env.local', import.meta.url));
-    for (const line of readFileSync(envFile, 'utf8').split('\n')) {
-      const m = line.match(/^\s*DATABASE_URL\s*=\s*["']?(.*?)["']?\s*$/);
-      if (m) process.env.DATABASE_URL = m[1];
-    }
-  } catch {}
-}
+
+// Any crash ends with one clear line (stdout, so the cron report has it) and exit code 1.
+let step = 'starting up';
+process.on('uncaughtException', (e) => {
+  console.error(e);
+  console.log(`UPDATER FAILED while ${step}: ${e?.message ?? e}`);
+  process.exit(1);
+});
+// Settings from env, else from .env.local at the project root (never hardcode secrets)
+try {
+  const envFile = fileURLToPath(new URL('../.env.local', import.meta.url));
+  for (const line of readFileSync(envFile, 'utf8').split('\n')) {
+    const m = line.match(/^\s*(DATABASE_URL|SERPAPI_KEY|GOOGLE_FLIGHTS_SYNC)\s*=\s*["']?(.*?)["']?\s*$/);
+    if (m) process.env[m[1]] ||= m[2];
+  }
+} catch {}
 if (!process.env.DATABASE_URL) { console.error('DATABASE_URL not set (env or .env.local)'); process.exit(1); }
-const sql = neon(process.env.DATABASE_URL);
+const sql = connect(process.env.DATABASE_URL);
 const q = (s, p = []) => sql.query(s, p);
 const DAYS = 30;
 
@@ -62,20 +69,22 @@ const price = (km) => {
 const aircraft = (km) => km < 400 ? ['Bombardier Q400', 'CRJ-900', 'Embraer 190'][rnd(0, 2)]
   : km < 800 ? ['Embraer 190', 'Boeing 737', 'CRJ-900'][rnd(0, 2)] : ['Boeing 737', 'Boeing 737-800'][rnd(0, 1)];
 
+step = 'reading airlines, routes and flights';
 const airlines = Object.fromEntries((await q(`select id, iata from "Airline" where iata = any($1)`, [AIRLINES.map(a => a.iata)])).map(r => [r.iata, r.id]));
 const routes = await q(`select r.id, r."originId", r."destinationId", r.distance, o.code o, d.code d
   from "Route" r join "Airport" o on o.id=r."originId" join "Airport" d on d.id=r."destinationId"`);
 
 // Step 2: existing future counts per airline/route/day
 const existing = new Map();
-for (const r of await q(`select a.iata, f."routeId", f."departureTime"::date::text as dday, count(*)::int n
+for (const r of await q(`select a.iata, f."routeId", f."departureTime"::date::text as dday, count(*)::int n, bool_or(f.id like 'gf\\_%') google
   from "Flight" f join "Airline" a on a.id=f."airlineId"
   where f."departureTime" >= $1::date and f."departureTime" < $2::date + 1 group by 1,2,3`, [today, dates.at(-1)])) {
-  existing.set(`${r.iata}|${r.routeId}|${r.dday}`, r.n);
+  existing.set(`${r.iata}|${r.routeId}|${r.dday}`, r.google ? Infinity : r.n); // Google's real flights are stored: don't add generated ones
 }
 const before = await q(`select a.iata, count(f.id)::int n from "Airline" a left join "Flight" f on f."airlineId"=a.id and f."departureTime" >= $1::date where a.iata = any($2) group by 1`, [today, AIRLINES.map(a => a.iata)]);
 
 // Step 5: delete past flights (no bookings reference them; guard anyway)
+step = 'deleting past flights';
 let deleted = 0, legacyDeleted = 0;
 if (!DRY) {
   deleted = (await q(`with d as (delete from "Flight" f where f."departureTime" < $1::date
@@ -85,6 +94,7 @@ if (!DRY) {
 }
 
 // Step 3/4: generate
+step = 'adding generated flights';
 const rows = [];
 const breakdown = {}, routeCount = {};
 for (const al of AIRLINES) {
@@ -121,7 +131,8 @@ if (!DRY) {
     await q(`insert into "Flight" (id,"flightNumber","airlineId","routeId","originId","destinationId","departureTime","arrivalTime",duration,price,currency,"availableSeats",aircraft,status)
       select id,fn,al,rt,o,d,dep::timestamp,arr::timestamp,dur,pr,'NGN',seats,ac,'scheduled'
       from unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::text[],$8::text[],$9::int[],$10::float8[],$11::int[],$12::text[])
-        as t(id,fn,al,rt,o,d,dep,arr,dur,pr,seats,ac)`, [c(0), c(1), c(2), c(3), c(4), c(5), c(6), c(7), c(8), c(9), c(10), c(11)]);
+        as t(id,fn,al,rt,o,d,dep,arr,dur,pr,seats,ac)
+      on conflict (id) do nothing`, [c(0), c(1), c(2), c(3), c(4), c(5), c(6), c(7), c(8), c(9), c(10), c(11)]);
   }
 }
 
@@ -144,13 +155,26 @@ try {
 }
 
 // Real fares (after the timetables, so new rows get priced): Enugu Air's website + Google.
-let realFares;
-try {
-  realFares = { enuguAir: await syncEnuguFares({ sql, dry: DRY }), google: await syncGoogleFares({ sql, dry: DRY }) };
-} catch (e) {
-  realFares = { error: e instanceof Error ? e.message : String(e) };
-}
+// Separate attempts, so one source failing doesn't skip the other.
+const attempt = async (fn) => { try { return await fn(); } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; } };
+const realFares = {
+  enuguAir: await attempt(() => syncEnuguFares({ sql, dry: DRY })),
+  google: await attempt(() => syncGoogleFlights({ sql, dry: DRY, today, enabled: process.env.GOOGLE_FLIGHTS_SYNC === 'on', apiKey: process.env.SERPAPI_KEY })),
+};
+
+// A step that failed outright makes the whole run a failure (exit 1). Enugu Air fare errors on
+// some routes are only a warning, unless no flight could be priced at all.
+const failures = Object.entries({ 'Enugu Air timetable': enuguAir, 'Ibom Air timetable': ibomAir, 'Enugu Air fares': realFares.enuguAir, 'Google flights': realFares.google })
+  .filter(([, r]) => r.error).map(([name, r]) => `${name}: ${r.error}`);
+const routeErrors = realFares.enuguAir.errors ?? [];
+if (routeErrors.length && !realFares.enuguAir.priced) failures.push(`Enugu Air fares: no flight priced (${routeErrors[0]})`);
+const status = failures.length ? 'failed' : routeErrors.length ? 'warnings' : 'ok';
+step = 'counting final totals';
 
 const after = DRY ? [] : await q(`select a.iata, count(f.id)::int n from "Airline" a left join "Flight" f on f."airlineId"=a.id where a.iata = any($1) group by 1`, [AIRLINES.map(a => a.iata)]);
-console.log(JSON.stringify({ dry: DRY, today, window: [dates[0], dates.at(-1)], deletedPast: deleted, legacyDeleted, created: rows.length,
+console.log(JSON.stringify({ status, failures, dry: DRY, today, window: [dates[0], dates.at(-1)], deletedPast: deleted, legacyDeleted, created: rows.length,
   breakdown, routeCount, futureBefore: Object.fromEntries(before.map(r => [r.iata, r.n])), totalAfter: Object.fromEntries(after.map(r => [r.iata, r.n])), enuguAir, ibomAir, realFares }, null, 1));
+if (failures.length) {
+  console.log(`UPDATER FAILED in ${failures.length} step(s): ${failures.join('; ')}`);
+  process.exitCode = 1;
+}

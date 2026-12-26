@@ -1,12 +1,11 @@
-// Real fares for flights in our database (run daily by nflightz-updater.mjs).
+// Real Enugu Air fares for flights in our database (run daily by nflightz-updater.mjs).
+// Google Flights fares are handled by google-flights.mjs.
 //
 // - Enugu Air (EE): reads the "from" fare per flight from Enugu Air's public Videcom
 //   booking engine (booking.enuguairlines.ng), the same page a customer sees: one
 //   availability search per route, then one ChangeDay call per date. No login.
-// - Ibom Air (QI) and anything else Google has priced: copies a Google Flights fare
-//   from LiveSearchCache when Google priced that exact flight on that exact date.
 //
-// Sets Flight.price + priceSource ("airline" | "google") + priceCheckedAt. Flights
+// Sets Flight.price + priceSource ("airline") + priceCheckedAt. Flights
 // with no real fare keep priceSource null, and the site shows "Check the airline's
 // price" for them instead of a number. Never deletes rows.
 //
@@ -124,34 +123,16 @@ export async function syncEnuguFares({ sql, dry = false, log = () => {} }) {
   return out;
 }
 
-/** Copy Google Flights fares (same flight, same date) from LiveSearchCache into our rows. */
-export async function syncGoogleFares({ sql, dry = false }) {
-  const caches = await sql`select key, payload, "createdAt" from "LiveSearchCache" where key like 'serpapi:%' order by "createdAt" asc`;
-  const fares = new Map(); // "QI512|2026-12-07" -> { price, at }
-  for (const c of caches) {
-    const date = c.key.split(':')[2];
-    for (const f of c.payload ?? []) if (typeof f.price === 'number' && f.price > 0) fares.set(`${f.flightNumber}|${date}`, { price: f.price, at: c.createdAt });
-  }
-  const rows = await sql`
-    select f.id, f."flightNumber" fn, f."priceSource" src,
-      to_char((f."departureTime" at time zone 'UTC') at time zone 'Africa/Lagos', 'YYYY-MM-DD') dep_day
-    from "Flight" f where f.status = 'scheduled' and f."departureTime" > (now() at time zone 'UTC')
-      and (f."priceSource" is null or f."priceSource" = 'google')`;
-  const updates = rows.map((r) => [r.id, fares.get(`${r.fn}|${r.dep_day}`)]).filter(([, v]) => v);
-  if (!dry) for (const [id, v] of updates) await sql`update "Flight" set price = ${v.price}, "priceSource" = 'google', "priceCheckedAt" = ${v.at} where id = ${id}`;
-  return { cachedFares: fares.size, matched: updates.length };
-}
-
 // CLI
 if (import.meta.url === `file://${process.argv[1]}`) {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const { neon } = await import('@neondatabase/serverless');
+  const { connect } = await import('./db.mjs');
   if (!process.env.DATABASE_URL) {
     const envFile = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '.env.local');
     for (const l of fs.readFileSync(envFile, 'utf8').split('\n')) { const m = l.match(/^DATABASE_URL=["']?(.*?)["']?\s*$/); if (m) process.env.DATABASE_URL = m[1]; }
   }
-  const sql = neon(process.env.DATABASE_URL);
+  const sql = connect(process.env.DATABASE_URL);
   const dry = process.argv.includes('--dry-run');
-  console.log(JSON.stringify({ dry, enuguAir: await syncEnuguFares({ sql, dry, log: console.error }), google: await syncGoogleFares({ sql, dry }) }, null, 1));
+  console.log(JSON.stringify({ dry, enuguAir: await syncEnuguFares({ sql, dry, log: console.error }) }, null, 1));
 }

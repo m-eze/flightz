@@ -53,7 +53,8 @@ export async function syncTimetable({ sql, iata, schedules, dates, dry = false, 
       await q(`insert into "Flight" (id,"flightNumber","airlineId","routeId","originId","destinationId","departureTime","arrivalTime",duration,price,currency,"availableSeats",aircraft,status)
         select id, fn, $11, rt, o, d, dep::timestamptz, arr::timestamptz, dur, pr, 'NGN', seats, null, 'scheduled'
         from unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$6::text[],$7::text[],$8::int[],$9::float8[],$10::int[])
-          as t(id,fn,rt,o,d,dep,arr,dur,pr,seats)`, [
+          as t(id,fn,rt,o,d,dep,arr,dur,pr,seats)
+        on conflict (id) do nothing`, [
         col(() => randomUUID()),
         col((v) => v.s.fn),
         col((v) => v.route?.id ?? null),
