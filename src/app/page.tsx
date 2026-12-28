@@ -1,11 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { dedupe, type LiveFlight } from "@/lib/flight-providers";
+import type { LiveFlight } from "@/lib/flight-providers";
 import { liveDeals } from "@/lib/deals-server";
-import { databaseProvider } from "@/lib/flight-providers/database";
+import { summarise } from "@/lib/route-pages";
+import { storedRoutes } from "@/lib/stored-flights";
 import { shownFare } from "@/lib/fares";
 import { cityName } from "@/lib/nigeria";
-import { addDays, clock, lagosToday, longDay, dayLabel } from "@/lib/trip";
+import { addDays, clock, lagosDay, lagosToday, longDay, dayLabel } from "@/lib/trip";
 import AirlineLogo from "@/components/AirlineLogo";
 import { Fare, FareKey } from "@/components/Fare";
 import HomeDeals from "@/components/Deals";
@@ -16,6 +18,7 @@ import SiteFooter from "@/components/SiteFooter";
 
 // Rebuilt at most once an hour, so the numbers stay current without a DB hit per visit.
 export const revalidate = 3600;
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const POPULAR: [string, string][] = [
   ["LOS", "ABV"], ["ABV", "LOS"], ["LOS", "PHC"], ["LOS", "ENU"],
@@ -33,43 +36,17 @@ type HomeData = {
 
 const searchUrl = (from: string, to: string, date: string) => `/flights?trip=oneway&from=${from}&to=${to}&depart=${date}&pax=1`;
 
-async function getHomeData(today: string): Promise<HomeData | null> {
+async function getHomeData(): Promise<HomeData | null> {
   try {
-    const [airlines, dbFares, cache] = await Promise.all([
+    const [airlines, routes] = await Promise.all([
       prisma.airline.findMany({ where: { iata: { in: SEARCHED } }, select: { name: true, logo: true, iata: true } }),
-      // The cheapest stored fare on each route, with its day (Lagos time) and where it came from.
-      prisma.$queryRaw<{ route: string; price: number; date: string; source: string }[]>`
-        select distinct on (1) o.code || '-' || d.code route, f.price::int price,
-          to_char(f."departureTime" + interval '1 hour', 'YYYY-MM-DD') date, f."priceSource" source
-        from "Flight" f join "Airport" o on o.id = f."originId" join "Airport" d on d.id = f."destinationId"
-        where f."departureTime" >= (now() at time zone 'UTC') and f."priceSource" is not null
-        order by 1, f.price, f."departureTime"`,
-      // Fares seen by live searches in the last 7 days
-      prisma.liveSearchCache.findMany({
-        where: { OR: [{ key: { startsWith: "serpapi:" } }, { key: { startsWith: "airlines:" } }], createdAt: { gte: new Date(Date.now() - 7 * 864e5) } },
-        select: { key: true, payload: true },
-      }),
+      storedRoutes(),
     ]);
-
-    // Same route and day from Google and the airlines' sites: merge into one list of flights.
-    const days = new Map<string, LiveFlight[]>();
-    for (const c of cache) {
-      const [, route, date] = c.key.split(":");
-      if (date < today || !Array.isArray(c.payload)) continue;
-      const key = `${route}:${date}`;
-      days.set(key, [...(days.get(key) ?? []), ...(c.payload as unknown as LiveFlight[])]);
-    }
-
     const fares: Record<string, RouteFare> = {};
-    const consider = (route: string, fare: RouteFare) => { if (!fares[route] || fare.price < fares[route].price) fares[route] = fare; };
-    for (const r of dbFares) consider(r.route, { price: r.price, date: r.date, confirmed: r.source === "airline" });
-    for (const [key, flights] of days) {
-      const [route, date] = key.split(":");
-      for (const f of dedupe(flights)) { const s = shownFare(f); if (s) consider(route, { price: s.price, date, confirmed: s.confirmed }); }
-    }
+    for (const [route, flights] of routes) { const low = summarise(flights)?.lowest; if (low) fares[route] = low; }
 
     airlines.sort((a, b) => SEARCHED.indexOf(a.iata!) - SEARCHED.indexOf(b.iata!));
-    return { airlines, fares, board: await getBoard(days, today) };
+    return { airlines, fares, board: getBoard(routes.get(BOARD.join("-")) ?? []) };
   } catch (e) {
     console.error("home data", e);
     return null; // page still renders, just without numbers
@@ -77,12 +54,11 @@ async function getHomeData(today: string): Promise<HomeData | null> {
 }
 
 /** First flights of the next day (from tomorrow) that has been checked on Google Flights. */
-async function getBoard(days: Map<string, LiveFlight[]>, today: string): Promise<HomeData["board"]> {
-  const [from, to] = BOARD, route = `${from}-${to}:`;
-  const date = [...days].filter(([k, fs]) => k.startsWith(route) && k.slice(route.length) > today && fs.some((f) => f.source === "serpapi")).map(([k]) => k.slice(route.length)).sort()[0];
+function getBoard(flights: LiveFlight[]): HomeData["board"] {
+  const [from, to] = BOARD, today = lagosToday(), day = (f: LiveFlight) => lagosDay(f.departureTime);
+  const date = flights.filter((f) => day(f) > today && f.fares?.some((x) => x.source === "google")).map(day).sort()[0];
   if (!date) return null;
-  const stored = (await databaseProvider.search({ from, to, depart: date, pax: 1 }, new AbortController().signal)).filter((f) => f.price != null);
-  const rows = dedupe([...days.get(route + date)!, ...stored])
+  const rows = flights.filter((f) => day(f) === date)
     .map((f) => ({ f, s: shownFare(f) }))
     .filter((x): x is { f: LiveFlight; s: NonNullable<ReturnType<typeof shownFare>> } => !!x.s)
     .sort((a, b) => a.f.departureTime.localeCompare(b.f.departureTime))
@@ -96,7 +72,7 @@ async function getBoard(days: Map<string, LiveFlight[]>, today: string): Promise
 
 export default async function HomePage() {
   const today = lagosToday();
-  const [data, deals] = await Promise.all([getHomeData(today), liveDeals()]);
+  const [data, deals] = await Promise.all([getHomeData(), liveDeals()]);
   const bars = POPULAR.map(([from, to]) => ({ from, to, fare: data?.fares[`${from}-${to}`] })).filter((b): b is { from: string; to: string; fare: RouteFare } => !!b.fare).sort((a, b) => a.fare.price - b.fare.price);
   const top = Math.max(...bars.map((b) => b.fare.price), 1);
   const rest = POPULAR.filter(([from, to]) => !data?.fares[`${from}-${to}`]);
@@ -141,6 +117,7 @@ export default async function HomePage() {
               <li key={from + to}><Link className="bar" href={searchUrl(from, to, addDays(today, 1))}><span>{cityName(from)} to {cityName(to)}</span><small>No fare yet. See flights</small></Link></li>
             ))}
           </ul>
+          <p className="onward"><Link className="textlink" href="/routes">See all routes</Link></p>
         </div>
       </section>
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { B612_Mono, Rethink_Sans } from "next/font/google";
 import { SessionProvider } from "next-auth/react";
 import Navbar from "@/components/Navbar";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Served from our own domain by next/font. latin-ext carries the naira sign.
@@ -9,7 +10,7 @@ const sans = Rethink_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-r
 const mono = B612_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-b612", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://flightz-melvin-eze-projects.vercel.app"), // where shared links find opengraph-image.png
+  metadataBase: new URL(SITE_URL), // where shared links find opengraph-image.png
   openGraph: { siteName: "NFlightz", type: "website", locale: "en_NG" },
   twitter: { card: "summary_large_image" },
   title: "NFlightz — Nigerian domestic flights in one search",

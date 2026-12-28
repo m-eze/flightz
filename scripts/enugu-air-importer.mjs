@@ -51,7 +51,7 @@ export function parseReport(html) {
 
 export async function fetchReport(fromIso, toIso) {
   const qs = `VARSSessionID=${randomUUID()}&fromdate=${vdate(fromIso)}&todate=${vdate(toIso)}&deptcty=$$$&arrcty=$$$&lang=EN`;
-  const res = await fetch(`${REPORT}?${qs}`, { redirect: 'manual', headers: { 'User-Agent': 'NFlightz timetable sync (+https://flightz-melvin-eze-projects.vercel.app)' }, signal: AbortSignal.timeout(60000) });
+  const res = await fetch(`${REPORT}?${qs}`, { redirect: 'manual', headers: { 'User-Agent': 'NFlightz timetable sync (+https://nflightz.vercel.app)' }, signal: AbortSignal.timeout(60000) });
   return res.text(); // the report body arrives with a 302 status; content is complete
 }
 

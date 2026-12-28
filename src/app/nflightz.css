@@ -30,6 +30,7 @@ html { scroll-padding-top: 20px; }
 .nf-foot {
   background: var(--vat); color: #c4c0f2; font-size: 15px; padding-block: 34px; margin-top: auto;
   .nf-in { display: flex; flex-wrap: wrap; gap: 12px 40px; justify-content: space-between; align-items: center; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
   a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 }
 
@@ -130,6 +131,17 @@ html { scroll-padding-top: 20px; }
     .nf-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; padding-block: clamp(44px, 7vw, 84px); }
     h2 { grid-column: 1 / -1; max-width: 18ch; } svg { width: 100%; max-width: 230px; height: auto; margin-bottom: 16px; } h3 { font-size: 22px; margin-bottom: 8px; } p { color: var(--haze); }
   }
+
+  /* ---------- route pages ---------- */
+  .onward { margin-top: 22px; }
+  .month { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px;
+    a { display: block; height: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--card); &:hover { border-color: var(--link); } }
+    span:first-child { font-size: 14px; color: var(--mute); } b { display: block; }
+    .low { background: var(--dye); color: #fff; border-color: var(--dye); span:first-child { color: var(--haze); } } }
+  .fliers { max-width: 760px; .logo { white-space: normal !important; } @media (max-width: 760px) { th, td { padding-inline: 12px !important; } } }
+  .ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 28px;
+    a { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); font-weight: 700; &:hover { color: var(--link); } } small { font-weight: 400; font-size: 14px; color: var(--mute); } }
+  .desk section > h2 + p { color: var(--mute); margin: 6px 0 14px; max-width: 72ch; } .desk section > h2 { margin-bottom: 12px; } .desk section { margin-top: 14px; }
 
   /* ---------- airline deals ---------- */
   .deals { background: var(--soft);
