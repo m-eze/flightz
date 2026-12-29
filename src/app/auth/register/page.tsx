@@ -49,6 +49,7 @@ export default function RegisterPage() {
         <label><span>Password</span><input className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /><small>At least 6 characters</small></label>
         <button type="submit" className="bk hotgo" disabled={loading}>{loading ? "Creating account" : "Create account"}</button>
       </form>
+      <p className="meta" style={{ marginTop: 14 }}>We use your details only to sign you in. <Link className="textlink" href="/privacy">How we handle your information</Link></p>
       <p className="swapto">Already have an account? <Link className="textlink" href="/auth/login">Sign in</Link></p>
     </Gate>
   );

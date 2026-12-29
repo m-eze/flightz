@@ -136,7 +136,7 @@ export default async function HomePage() {
           <div>
             <svg viewBox="0 0 230 120" aria-hidden="true"><path d="M8 20h134v80H8z" fill="#fff" /><path d="M142 20h80v80h-80z" fill="#ff4f2b" /><path d="M142 20v80" stroke="#251c9c" strokeWidth="3" strokeDasharray="4 7" /><circle cx="142" cy="20" r="9" fill="#251c9c" /><circle cx="142" cy="100" r="9" fill="#251c9c" /><path d="M26 44h60M26 60h92M26 76h40" stroke="#251c9c" strokeWidth="8" strokeLinecap="round" /><path d="M168 74V46l28 28V46M160 56h44M160 65h44" stroke="#1b0600" strokeWidth="5" fill="none" /></svg>
             <h3>Real fares only</h3>
-            <p>Every price says where it came from. If we don&apos;t have one, we say so and link you to the airline.</p>
+            <p>Every price says where it came from. If we don&apos;t have one, we say so and link you to the airline. <Link href="/about#prices">How our prices work</Link></p>
           </div>
           <div>
             <svg viewBox="0 0 230 120" aria-hidden="true"><circle cx="40" cy="60" r="28" fill="#fff" /><circle cx="115" cy="60" r="28" fill="#fff" /><circle cx="190" cy="60" r="28" fill="#ff4f2b" /><g fill="none" stroke="#251c9c" strokeWidth="5"><circle cx="40" cy="60" r="17" /><circle cx="40" cy="60" r="6" /><path d="M95 60h40M115 40v40M101 46l28 28M129 46l-28 28" /><path d="M174 60c10-22 22-22 32 0-10 22-22 22-32 0z" /></g></svg>

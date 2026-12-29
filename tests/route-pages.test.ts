@@ -9,6 +9,7 @@ const { AIRPORTS } = await import("@/lib/nigeria");
 const { parseSlug, routePath, routeSlug, summarise } = await import("@/lib/route-pages");
 const { storedRoutes } = await import("@/lib/stored-flights");
 const { default: robots } = await import("@/app/robots");
+const { default: sitemap } = await import("@/app/sitemap");
 
 const AIR = { P4: "Air Peace", EE: "Enugu Air", VK: "ValueJet", RN: "Rano Air", R4: "Rano Air" } as Record<string, string>;
 /** `at` is UTC; Lagos is an hour ahead. */
@@ -74,4 +75,9 @@ describe("what a route page says", () => {
 it("keeps crawlers away from live searches", () => {
   const rules = [robots().rules].flat();
   expect(rules.find((r) => r.userAgent === "*")!.disallow).toEqual(expect.arrayContaining(["/flights", "/api/", "/admin"]));
+});
+
+it("lists the main pages and each route with flights in the sitemap", async () => {
+  db.rows = [row("EE1420", "2099-01-08T06:00:00Z", 126301, "airline")];
+  expect((await sitemap()).map((p) => new URL(p.url).pathname)).toEqual(["/", "/routes", "/routes/lagos-to-abuja", "/about", "/privacy"]);
 });

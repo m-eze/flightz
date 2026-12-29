@@ -29,8 +29,9 @@ html { scroll-padding-top: 20px; }
 }
 .nf-foot {
   background: var(--vat); color: #c4c0f2; font-size: 15px; padding-block: 34px; margin-top: auto;
-  .nf-in { display: flex; flex-wrap: wrap; gap: 12px 40px; justify-content: space-between; align-items: center; }
-  nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .nf-in { display: grid; gap: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 24px; a { display: inline-flex; align-items: center; min-height: 44px; } }
+  p { max-width: 78ch; }
   a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 }
 
@@ -129,7 +130,7 @@ html { scroll-padding-top: 20px; }
   .fly { background: var(--soft); padding-block: 34px; ul { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; } li { background: #fff; color: #14113f; border-radius: 12px; padding: 8px 16px 8px 10px; display: flex; align-items: center; gap: 10px; font-size: 15px; } h2 { font-size: 22px; } }
   .vow {
     .nf-in { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; padding-block: clamp(44px, 7vw, 84px); }
-    h2 { grid-column: 1 / -1; max-width: 18ch; } svg { width: 100%; max-width: 230px; height: auto; margin-bottom: 16px; } h3 { font-size: 22px; margin-bottom: 8px; } p { color: var(--haze); }
+    h2 { grid-column: 1 / -1; max-width: 18ch; } svg { width: 100%; max-width: 230px; height: auto; margin-bottom: 16px; } h3 { font-size: 22px; margin-bottom: 8px; } p { color: var(--haze); } a { color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   }
 
   /* ---------- route pages ---------- */
@@ -142,6 +143,12 @@ html { scroll-padding-top: 20px; }
   .ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 0 28px;
     a { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); font-weight: 700; &:hover { color: var(--link); } } small { font-weight: 400; font-size: 14px; color: var(--mute); } }
   .desk section > h2 + p { color: var(--mute); margin: 6px 0 14px; max-width: 72ch; } .desk section > h2 { margin-bottom: 12px; } .desk section { margin-top: 14px; }
+
+  /* ---------- how it works, privacy ---------- */
+  .prose { max-width: 68ch; display: grid; gap: 30px; font-size: 17px; line-height: 1.6;
+    section { margin-top: 0; > h2 + p { color: inherit; margin: 0; max-width: none; } } section > * + p, section > * + dl { margin-top: 12px !important; } section > h2 + p { margin-top: 0 !important; }
+    ul { display: grid; gap: 12px; padding-left: 20px; list-style: disc; } }
+  .marks { display: grid; gap: 12px; div { border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; background: var(--card); } dt { display: flex; align-items: center; font-weight: 700; } dd { color: var(--mute); margin-top: 2px; } }
 
   /* ---------- airline deals ---------- */
   .deals { background: var(--soft);
