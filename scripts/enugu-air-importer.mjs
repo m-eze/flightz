@@ -11,7 +11,7 @@
 //
 // Usage: node scripts/enugu-air-importer.mjs [--dry-run]
 // Also called by scripts/nflightz-updater.mjs (daily cron).
-import { connect } from './db.mjs';
+import { connect, retryingFetch } from './db.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -49,9 +49,12 @@ export function parseReport(html) {
   return out;
 }
 
-export async function fetchReport(fromIso, toIso) {
-  const qs = `VARSSessionID=${randomUUID()}&fromdate=${vdate(fromIso)}&todate=${vdate(toIso)}&deptcty=$$$&arrcty=$$$&lang=EN`;
-  const res = await fetch(`${REPORT}?${qs}`, { redirect: 'manual', headers: { 'User-Agent': 'NFlightz timetable sync (+https://nflightz.vercel.app)' }, signal: AbortSignal.timeout(60000) });
+// Up to 3 tries of 60 s each: the report sometimes takes too long (it timed out on 29 Dec 2026).
+// Every try opens its own session, so one stuck on their side can't hold up the next.
+export async function fetchReport(fromIso, toIso, { fetchImpl = fetch, ...retry } = {}) {
+  const url = () => `${REPORT}?VARSSessionID=${randomUUID()}&fromdate=${vdate(fromIso)}&todate=${vdate(toIso)}&deptcty=$$$&arrcty=$$$&lang=EN`;
+  const get = retryingFetch({ label: 'Enugu Air timetable', timeoutMs: 60000, delays: [10000, 30000], fetchImpl: (_, init) => fetchImpl(url(), init), ...retry });
+  const res = await get(REPORT, { redirect: 'manual', headers: { 'User-Agent': 'NFlightz timetable sync (+https://nflightz.vercel.app)' } });
   return res.text(); // the report body arrives with a 302 status; content is complete
 }
 
