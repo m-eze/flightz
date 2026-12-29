@@ -42,7 +42,7 @@ export default function DashboardPage() {
         : !found.bookings.length ? (
           <div className="empty">
             <h2>{ref ? "No booking with that reference" : "No bookings yet"}</h2>
-            <p>{ref ? "Check the reference and try again." : "Flights you book on an airline's website stay with that airline, so they don't show here."}</p>
+            <p>{ref ? "Check the reference and try again." : "If you booked on an airline's website, the airline has your booking. It won't show up here."}</p>
             <Link className="bk" href="/">Search flights</Link>
           </div>
         ) : found.bookings.map((b) => {

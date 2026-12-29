@@ -19,7 +19,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters");
+      setError("Use at least 6 characters for your password.");
       setLoading(false);
       return;
     }
@@ -41,7 +41,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <Gate title="Create an account" sub="It takes your name, email and a password.">
+    <Gate title="Create an account" sub="All we need is a name, an email and a password.">
       {error && <Notice tone="bad">{error}</Notice>}
       <form onSubmit={handleSubmit} className="form">
         <label><span>Name</span><input className="field" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required /></label>
@@ -49,7 +49,7 @@ export default function RegisterPage() {
         <label><span>Password</span><input className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required /><small>At least 6 characters</small></label>
         <button type="submit" className="bk hotgo" disabled={loading}>{loading ? "Creating account" : "Create account"}</button>
       </form>
-      <p className="meta" style={{ marginTop: 14 }}>We use your details only to sign you in. <Link className="textlink" href="/privacy">How we handle your information</Link></p>
+      <p className="meta" style={{ marginTop: 14 }}>We only use these to sign you in. <Link className="textlink" href="/privacy">What we do with your information</Link></p>
       <p className="swapto">Already have an account? <Link className="textlink" href="/auth/login">Sign in</Link></p>
     </Gate>
   );

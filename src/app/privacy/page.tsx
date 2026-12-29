@@ -10,46 +10,42 @@ export const metadata: Metadata = { title, description, alternates: { canonical:
 
 export default function PrivacyPage() {
   return (
-    <Page title="Privacy" sub="You can search without an account or giving your name. Last updated 28 December 2026.">
+    <Page title="Privacy" sub="You can search without an account, and we don't ask who you are. Last updated 28 December 2026.">
       <div className="prose">
         <section>
           <h2>When you search</h2>
-          <ul>
-            <li><b>Your search.</b> To find flights we send the cities and date to Google Flights, through a service called SerpApi. Airlines&apos; websites get those and the number of travellers. We don&apos;t send who you are.</li>
-            <li><b>Totals.</b> We count how often each route is searched and each airline&apos;s site is opened, and how often deals are seen, copied or opened. These are daily totals. They don&apos;t include your name, IP address, device or travel date.</li>
-            <li><b>Your IP address.</b> We hold it in memory for a short time so that one visitor can&apos;t use up everyone&apos;s live searches. We don&apos;t save it in our database. Our hosting company, Vercel, also handles it to deliver the site and keep it secure.</li>
-          </ul>
+          <p>We pass the cities and date to Google Flights through a company called SerpApi. We pass them to the airlines too, along with the number of travellers. We don&apos;t tell any of them who you are.</p>
+          <p>We keep a daily count of how often each route is searched and each airline&apos;s site is opened, and how often people see, copy or open a deal. These are just totals. There&apos;s no name, IP address, device or travel date attached.</p>
+          <p>We also look at your IP address, so that one person can&apos;t use up all our live searches. It&apos;s held in memory for a short time and never saved in our database. Vercel, the company that hosts the site, handles it as well to deliver pages and keep the site secure.</p>
         </section>
 
         <section>
           <h2>If you create an account</h2>
-          <p>You don&apos;t need one to search or book. If you make one, we keep your name, your email address and a scrambled (hashed) copy of your password that we can&apos;t read. We use them to sign you in, and keep them until you ask us to delete the account.</p>
+          <p>You don&apos;t need one to search or book. If you do sign up, we store your name, your email address and your password. The password is scrambled (hashed) first, so we can&apos;t read it. We use these to sign you in, and we keep them until you ask us to delete your account.</p>
         </section>
 
         <section>
           <h2>Cookies</h2>
-          <p>We use only the cookies that make sign-in work and keep it secure. There are no advertising or tracking cookies.</p>
+          <p>The only cookies we set are for signing in and keeping that secure. You may get them even if you never sign in. We don&apos;t use advertising or tracking cookies.</p>
         </section>
 
         <section>
           <h2>Other companies</h2>
-          <ul>
-            <li><b>Vercel</b> runs the site and <b>Neon</b> stores our database. Our database is in the United States, so account details are kept outside Nigeria.</li>
-            <li><b>Airlines and Google</b> have their own privacy rules, which apply once you open their sites. Some airline logos load from Google, which can then see your IP address.</li>
-          </ul>
+          <p>Vercel hosts the site and Neon runs our database. The database is in the United States, so if you have an account, that&apos;s where your details are kept.</p>
+          <p>Once you open an airline&apos;s site or Google, their privacy rules apply. Some of the airline logos you see here load from Google, which means Google can see your IP address.</p>
           <p>We don&apos;t sell your information.</p>
         </section>
 
         <section>
-          <h2>Why we&apos;re allowed to</h2>
-          <p>We use account details to give you the account you asked for. We use IP addresses and totals because we have a legitimate interest in keeping the site running and learning which routes matter.</p>
+          <h2>Our legal reasons</h2>
+          <p>We use your account details because you asked us for an account. We use IP addresses and daily totals because we have a legitimate interest in keeping the site running and knowing which routes people want.</p>
         </section>
 
         <section>
           <h2>Your rights</h2>
-          <p>Under the Nigeria Data Protection Act you can ask for a copy of your information, have it corrected or deleted, or object to how we use it. You can change your name yourself on your profile page.</p>
-          <p>To ask for anything else: <Contact /></p>
-          <p>If you&apos;re unhappy with our answer, you can complain to the Nigeria Data Protection Commission.</p>
+          <p>The Nigeria Data Protection Act lets you ask for a copy of the information we have about you. You can also have it corrected or deleted, or object to how we use it. You can change your name yourself on your profile page.</p>
+          <p>For anything else, email us: <Contact /></p>
+          <p>If you&apos;re not happy with our answer, you can complain to the Nigeria Data Protection Commission.</p>
         </section>
 
         <p><Link className="textlink" href="/about">How NFlightz works</Link></p>

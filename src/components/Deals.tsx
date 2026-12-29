@@ -47,7 +47,7 @@ export function CopyCode({ deal, route }: { deal: Deal; route: string }) {
     <div className="code">
       <span><small>Promo code</small> <b>{code}</b></span>
       <button type="button" className="bk quiet" onClick={copy} aria-label={`Copy code ${code}`}>{done === "yes" ? "Copied" : "Copy code"}</button>
-      <span className={done === "no" ? "meta" : "sr-only"} role="status">{done === "yes" ? "Code copied" : done === "no" ? "Your browser blocked copying. Press and hold the code to copy it." : ""}</span>
+      <span className={done === "no" ? "meta" : "sr-only"} role="status">{done === "yes" ? "Code copied" : done === "no" ? "Your browser wouldn't let us copy it. Press and hold the code instead." : ""}</span>
     </div>
   );
 }
@@ -73,7 +73,7 @@ export default function HomeDeals({ deals, renderedOn }: { deals: Deal[]; render
       <div className="nf-in">
         <div className="head">
           <h2>Airline deals</h2>
-          <p>Offers the airlines are running themselves. Any discount is applied on the airline&apos;s site. We never take it off the fares we show.</p>
+          <p>These come from the airlines, and you get the discount on their site. We don&apos;t take it off the fares you see here.</p>
         </div>
         <ul>{open.slice(0, 6).map((d) => <li key={d.id}><DealCard deal={d} today={today} /></li>)}</ul>
       </div>
@@ -103,7 +103,7 @@ function DealCard({ deal: d, today }: { deal: Deal; today: string }) {
         <CopyCode deal={d} route="" />
         <p className="go2">
           {from && <Link className="bk" href={queryToUrl({ trip: "oneway", from, to, depart: date, ret: "", pax: 1, legs: [] })}>See flights</Link>}
-          <a className="textlink" href={d.url} target="_blank" rel="noopener noreferrer" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>Offer details from {name}</a>
+          <a className="textlink" href={d.url} target="_blank" rel="noopener noreferrer" onClick={opened} onAuxClick={(e) => { if (e.button === 1) opened(); }}>Details from {name}</a>
         </p>
       </div>
     </article>

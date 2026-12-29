@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   openGraph: { siteName: "NFlightz", type: "website", locale: "en_NG" },
   twitter: { card: "summary_large_image" },
   verification: { google: "URceuqZBtgR4NswSBojIXVX9Skouu-8lGuVh6msJYQ8" }, // proves to Google Search Console that the site is ours; public, keep it
-  title: "NFlightz — Nigerian domestic flights in one search",
-  description: "Compare live fares and departure times across Nigerian airlines, then book on the airline's own website.",
+  title: "NFlightz: compare flights within Nigeria",
+  description: "See what Nigerian airlines are charging and when they leave, all on one page. You book with the airline.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

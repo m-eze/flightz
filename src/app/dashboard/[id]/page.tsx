@@ -30,7 +30,7 @@ export default function BookingDetailPage() {
         if (data.error) { setError(data.error); return; }
         const found = Array.isArray(data) ? data.find((b: BookingDetail) => b.id === id) : null;
         if (found) setBooking(found); else setError("Booking not found");
-      } catch { setError("Failed to load booking"); }
+      } catch { setError("We couldn't load this booking. Try again."); }
       finally { setLoading(false); }
     })();
   }, [id]);
@@ -47,7 +47,7 @@ export default function BookingDetailPage() {
       const data = await res.json();
       if (data.error) setError(data.error);
       else setBooking((p) => p ? { ...p, status: "cancelled" } : p);
-    } catch { setError("Failed to cancel"); }
+    } catch { setError("We couldn't cancel it. Try again."); }
     finally { setCancelling(false); }
   };
 

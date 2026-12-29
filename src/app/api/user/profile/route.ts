@@ -9,14 +9,14 @@ export async function PUT(req: NextRequest) {
   const userId = session?.user?.id;
 
   if (!userId) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   }
 
   try {
     const { name } = await req.json();
 
     if (!name || !name.trim()) {
-      return NextResponse.json({ error: "Name is required" }, { status: 400 });
+      return NextResponse.json({ error: "Enter your name." }, { status: 400 });
     }
 
     const user = await prisma.user.update({
@@ -27,6 +27,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ id: user.id, name: user.name, email: user.email });
   } catch (error) {
     console.error("Update profile error:", error);
-    return NextResponse.json({ error: "Failed to update profile" }, { status: 500 });
+    return NextResponse.json({ error: "We couldn't save that. Try again." }, { status: 500 });
   }
 }

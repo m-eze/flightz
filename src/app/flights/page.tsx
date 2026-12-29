@@ -138,10 +138,10 @@ function Flights() {
       {leg && (
         <div className="nf-in" key={`${key}#${at}`}>
           {!result ? <Waiting />
-            : leg.date < today ? <Empty title="That day has passed" body="Pick today or a later day." action="See today's flights" onAction={() => moveTo(today)} />
-            : result.failed ? <Empty title="We couldn't load flights" body="Something went wrong on our side. Your search is still here." action="Try again" onAction={() => setTries(tries + 1)} />
-            : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines' sites didn't answer, so there may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
-            : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We found nothing from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
+            : leg.date < today ? <Empty title="That date has gone" body="Pick today or later." action="See today's flights" onAction={() => moveTo(today)} />
+            : result.failed ? <Empty title="We couldn't load flights" body="Something broke on our side. Try again in a moment." action="Try again" onAction={() => setTries(tries + 1)} />
+            : result.unsure ? <Empty title="We couldn't check that day" body={`Google Flights or the airlines didn't answer us. There may be flights from ${cityName(leg.from)} to ${cityName(leg.to)} that we can't see.`} action="Try again" onAction={() => setTries(tries + 1)} />
+            : !result.flights.length ? <Empty title="No nonstop flights that day" body={`We couldn't find any from ${cityName(leg.from)} to ${cityName(leg.to)} on ${longDay(leg.date)}.`} action={`Try ${dayLabel(addDays(leg.date, 1))}`} onAction={() => moveTo(addDays(leg.date, 1))} />
             : <DayFlights flights={result.flights} dealsOn={dealsOn} live={result.live} pending={!!result.pending} pax={query!.pax} start={at === 0 ? sp.get("flight") : null} choosing={legs.length > 1} chosen={chosen[at]?.id ?? null}
                 onBook={legs.length > 1 ? choose : (f) => setBooking({ flight: f, leg: at })} />}
         </div>
@@ -185,7 +185,7 @@ function Waiting() {
         <circle cx="20" cy="96" r="8" fill="var(--pepper)" /><circle cx="400" cy="96" r="7" fill="none" stroke="var(--pepper)" strokeWidth="5" />
         <g className="plane" fill="var(--pepper)"><animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" path={path} /><path d={PLANE} transform="scale(1.3)" /></g>
       </svg>
-      <p>Checking Google Flights and the airlines&apos; own sites. This can take a few seconds.</p>
+      <p>Checking Google Flights and the airlines. Give it a few seconds.</p>
       <div className="ghosts" aria-hidden="true"><i /><i /><i /></div>
     </div>
   );

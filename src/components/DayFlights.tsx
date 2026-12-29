@@ -69,8 +69,8 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
 
   const hot = hover ?? picked, told = rows.find((r) => r.f.id === hot);
   const n = flights.length, count = `${n} flight${n === 1 ? "" : "s"}${pending ? " so far" : ""}`;
-  const title = best ? `${count}. ${shortName(best.f.airline.name)} at ${clock(best.f.departureTime)} has the lowest confirmed fare.`
-    : cheapest.length ? `${count}. The lowest estimate is ${naira(cheapest[0].fare.price)}.` : `${count}, but no fares yet.`;
+  const title = best ? `${count}. ${shortName(best.f.airline.name)} at ${clock(best.f.departureTime)} is the cheapest we can confirm.`
+    : cheapest.length ? `${count}. The cheapest is an estimate of ${naira(cheapest[0].fare.price)}.` : `${count}, but no fares yet.`;
 
   return (
     <>
@@ -79,8 +79,8 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
         {rows.length > 0 && (
           <p className="read">
             {told ? <><b>{clock(told.f.departureTime)} {shortName(told.f.airline.name)} {told.f.flightNumber}</b>, {told.fare.confirmed ? `${naira(told.fare.price)}${told.fare.cabin ? ` for a ${told.fare.cabin.toLowerCase()} seat` : ""} on the airline's site` : `${naira(told.fare.price)} on Google Flights`}.</>
-              : mixed ? "Each dot is a flight. Filled dots are fares from the airline's own site; rings are Google estimates."
-              : best ? "Each dot is a flight, at the fare on the airline's own site." : "Each ring is a flight, at a Google Flights estimate."}
+              : mixed ? "Each dot is a flight. A solid dot is the airline's own fare and a ring is a Google estimate."
+              : best ? "Each dot is a flight. The fares are from the airline's own site." : "Each ring is a flight. The fares are Google estimates."}
           </p>
         )}
         {rows.length > 2 && (
@@ -88,14 +88,14 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
             dots={rows.map((r) => ({ id: r.f.id, hour: r.hour, price: r.fare.price, confirmed: r.fare.confirmed, dimmed: !fits(r) }))}
             best={best && { id: best.f.id, text: `${naira(best.fare.price)}, ${shortName(best.f.airline.name)}` }} />
         )}
-        <p className={pending ? "more" : "sr-only"} role="status">{pending ? <><i aria-hidden="true" />Still checking for more flights and fares</> : "All flights loaded"}</p>
-        {!live && !pending && <p className="note">We couldn&apos;t reach Google Flights or the airlines just now. Times below may be out of date, so check with the airline before you plan around them.</p>}
+        <p className={pending ? "more" : "sr-only"} role="status">{pending ? <><i aria-hidden="true" />Still looking for more</> : "All flights loaded"}</p>
+        {!live && !pending && <p className="note">Google Flights and the airlines aren&apos;t answering right now, so these times may be old. Check with the airline before you make plans.</p>}
       </section>
 
       {rows.length > 0 && (
         <div className="tools" role="group" aria-label="Filter and sort">
           {PARTS.map(([k, label]) => <button key={k} type="button" className="chip" aria-pressed={part === k} onClick={() => setPart(k)}>{label}</button>)}
-          {mixed && <button type="button" className="chip" aria-pressed={sure} onClick={() => setSure(!sure)}>Airline-confirmed fares</button>}
+          {mixed && <button type="button" className="chip" aria-pressed={sure} onClick={() => setSure(!sure)}>Airline fares only</button>}
           <span className="end">
             <select className="chip" aria-label="Airline" value={airline} onChange={(e) => setAirline(e.target.value)}><option value="">All airlines</option>{names.map((a) => <option key={a}>{a}</option>)}</select>
             <select className="chip" aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}><option value="price">Cheapest first</option><option value="time">Earliest first</option><option value="length">Shortest first</option></select>
@@ -103,12 +103,12 @@ export default function DayFlights({ flights, dealsOn, live, pending, pax, start
         </div>
       )}
 
-      {rows.length > 0 && !list.length && <div className="empty"><h2>No flights match</h2><p>Try another time of day or airline.</p><button type="button" className="bk" onClick={reset}>Clear filters</button></div>}
+      {rows.length > 0 && !list.length && <div className="empty"><h2>No flights match</h2><p>Try a different time or airline.</p><button type="button" className="bk" onClick={reset}>Clear filters</button></div>}
       <ul className="tix">
         {shown.map((r) => (
           <li key={r.f.id}>
             <Ticket row={r} on={r.f.id === picked} choosing={choosing} mine={r.f.id === mine} pax={pax} deals={dealsOn(r.f)} onBook={() => onBook(r.f)}
-              tag={r === best ? "Lowest confirmed" : r === estimate && (!best || r.fare.price < best.fare.price) ? "Lowest estimate" : null} />
+              tag={r === best ? "Cheapest confirmed" : r === estimate && (!best || r.fare.price < best.fare.price) ? "Cheapest estimate" : null} />
           </li>
         ))}
       </ul>

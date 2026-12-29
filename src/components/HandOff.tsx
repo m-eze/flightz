@@ -37,18 +37,18 @@ export default function HandOff({ flight: f, deals, pax, next, onClose }: {
   return (
     <dialog ref={ref} className="ask" aria-labelledby="ask-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
       <div className="hd">
-        <h2 id="ask-title">Next stop: {site}</h2>
+        <h2 id="ask-title">{google ? "See it on Google Flights" : `Book with ${site}`}</h2>
         <p>{cityName(f.origin.code)} to {cityName(f.destination.code)}</p>
       </div>
       <div className="bd">
-        <p>{google ? "This airline has no booking page we can open, so we'll take you to Google Flights. Look for:"
-          : full ? "Their site opens on this day's flights. Look for:"
-          : f.airlineOpens === "route" ? "Their site opens on a search form with your cities filled in. Choose the rest yourself:"
-          : `Their site opens on the home page. Search ${cityName(f.origin.code)} to ${cityName(f.destination.code)} with:`}</p>
+        <p>{google ? "We can't link to this airline's booking page, so this opens Google Flights. Look for:"
+          : full ? "Their site will open on that day's flights. Look for:"
+          : f.airlineOpens === "route" ? "Your cities will already be filled in on their site. You'll need to add the rest:"
+          : `This opens their home page, so you'll have to search again. Look for ${cityName(f.origin.code)} to ${cityName(f.destination.code)}:`}</p>
         <dl className="num">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {deals.length > 0 && (
           <div className="offers">
-            <p className="meta">{deals.length > 1 ? "Offers" : "Offer"} from {shortName(f.airline.name)}, not taken off the fare above.</p>
+            <p className="meta">We haven&apos;t taken {deals.length > 1 ? "these offers" : "this offer"} from {shortName(f.airline.name)} off the fare above.</p>
             {deals.map((d) => <DealTerms key={d.id} deal={d} route={route} />)}
           </div>
         )}

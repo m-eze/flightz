@@ -88,8 +88,8 @@ export default async function HomePage() {
         <section className="board" id="board">
           <div className="nf-in">
             <div className="head">
-              <h2>{cityName(BOARD[0])} to {cityName(BOARD[1])}, first out</h2>
-              <p>The earliest flights with a fare on {longDay(data.board.date)}. Tap one to see it with the rest of the day. <FareKey fares={data.board.rows} /></p>
+              <h2>Early flights from {cityName(BOARD[0])} to {cityName(BOARD[1])}</h2>
+              <p>These leave on {longDay(data.board.date)}. Tap one for the details and the rest of that day&apos;s flights. <FareKey fares={data.board.rows} /></p>
             </div>
             <FlightBoard rows={data.board.rows} />
           </div>
@@ -101,8 +101,8 @@ export default async function HomePage() {
       <section className="sect" id="routes">
         <div className="nf-in">
           <div className="head">
-            <h2>What a seat costs</h2>
-            <p>The lowest one-way fare we&apos;ve found on each route for the days ahead. <FareKey fares={bars.map((b) => b.fare)} /></p>
+            <h2>Cheapest fares we&apos;ve found</h2>
+            <p>One way, for one person. Fares move a lot, so the price may have changed by the time you book. <FareKey fares={bars.map((b) => b.fare)} /></p>
           </div>
           <ul>
             {bars.map(({ from, to, fare }) => (
@@ -114,7 +114,7 @@ export default async function HomePage() {
               </li>
             ))}
             {rest.map(([from, to]) => (
-              <li key={from + to}><Link className="bar" href={searchUrl(from, to, addDays(today, 1))}><span>{cityName(from)} to {cityName(to)}</span><small>No fare yet. See flights</small></Link></li>
+              <li key={from + to}><Link className="bar" href={searchUrl(from, to, addDays(today, 1))}><span>{cityName(from)} to {cityName(to)}</span><small>No fare yet, see flights</small></Link></li>
             ))}
           </ul>
           <p className="onward"><Link className="textlink" href="/routes">See all routes</Link></p>
@@ -124,7 +124,7 @@ export default async function HomePage() {
       {data && data.airlines.length > 0 && (
         <section className="fly">
           <div className="nf-in">
-            <h2>Airlines you can search</h2>
+            <h2>Airlines we check</h2>
             <ul>{data.airlines.map((a) => <li key={a.name}><AirlineLogo logo={a.logo} name={a.name} className="h-8 w-16" />{a.name}</li>)}</ul>
           </div>
         </section>
@@ -132,21 +132,21 @@ export default async function HomePage() {
 
       <section className="vow dyed">
         <div className="nf-in">
-          <h2>We compare. The airline sells you the ticket.</h2>
+          <h2>We don&apos;t sell tickets</h2>
           <div>
             <svg viewBox="0 0 230 120" aria-hidden="true"><path d="M8 20h134v80H8z" fill="#fff" /><path d="M142 20h80v80h-80z" fill="#ff4f2b" /><path d="M142 20v80" stroke="#251c9c" strokeWidth="3" strokeDasharray="4 7" /><circle cx="142" cy="20" r="9" fill="#251c9c" /><circle cx="142" cy="100" r="9" fill="#251c9c" /><path d="M26 44h60M26 60h92M26 76h40" stroke="#251c9c" strokeWidth="8" strokeLinecap="round" /><path d="M168 74V46l28 28V46M160 56h44M160 65h44" stroke="#1b0600" strokeWidth="5" fill="none" /></svg>
-            <h3>Real fares only</h3>
-            <p>Every price says where it came from. If we don&apos;t have one, we say so and link you to the airline. <Link href="/about#prices">How our prices work</Link></p>
+            <h3>Where the prices come from</h3>
+            <p>Some are from the airline&apos;s own site and some are Google Flights estimates. We mark each one so you can tell. <Link href="/about#prices">More about prices</Link></p>
           </div>
           <div>
             <svg viewBox="0 0 230 120" aria-hidden="true"><circle cx="40" cy="60" r="28" fill="#fff" /><circle cx="115" cy="60" r="28" fill="#fff" /><circle cx="190" cy="60" r="28" fill="#ff4f2b" /><g fill="none" stroke="#251c9c" strokeWidth="5"><circle cx="40" cy="60" r="17" /><circle cx="40" cy="60" r="6" /><path d="M95 60h40M115 40v40M101 46l28 28M129 46l-28 28" /><path d="M174 60c10-22 22-22 32 0-10 22-22 22-32 0z" /></g></svg>
-            <h3>Airlines others miss</h3>
-            <p>Enugu Air doesn&apos;t appear on the big search sites. We load its timetable and fares directly.</p>
+            <h3>Enugu Air is here too</h3>
+            <p>You won&apos;t find it on Google Flights, so we get its timetable and fares from the airline&apos;s own site.</p>
           </div>
           <div>
             <svg viewBox="0 0 230 120" aria-hidden="true"><path d="M20 26h120v72H20z" fill="#fff" /><path d="M20 26h120v16H20z" fill="#c9c5ff" /><path d="M36 58h52M36 74h70" stroke="#251c9c" strokeWidth="8" strokeLinecap="round" /><path d="M120 62h70m-22-24 24 24-24 24" stroke="#ff4f2b" strokeWidth="13" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <h3>No starting again</h3>
-            <p>We open the airline&apos;s site on your route, and on your date where the airline allows it.</p>
+            <h3>When you press Book</h3>
+            <p>We open the airline&apos;s site. Some let us fill in your route and date. On others you&apos;ll have to type them in again.</p>
           </div>
         </div>
       </section>

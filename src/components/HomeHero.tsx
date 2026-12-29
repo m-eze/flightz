@@ -51,7 +51,7 @@ export default function HomeHero({ renderedOn, airlines, fares }: { renderedOn: 
     <div className="nf-in hero">
       <div>
         <h1>Where in Nigeria are you flying?</h1>
-        <p className="say">Compare {airlines > 1 ? `${airlines} airlines` : "airlines"} in one search, then book on the airline&apos;s own website.</p>
+        <p className="say">Check fares on {airlines > 1 ? `${airlines} airlines` : "Nigerian airlines"} at once. When you find a flight you like, you book it with the airline.</p>
         <TripSearch id="search" value={q} today={today} onChange={change} onSearch={(v) => router.push(queryToUrl(v))} />
       </div>
       <div>

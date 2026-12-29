@@ -25,7 +25,7 @@ export default function LoginForm({ google }: { google: boolean }) {
     });
 
     if (result?.error) {
-      setError("Invalid email or password");
+      setError("That email and password don't match.");
       setLoading(false);
     } else {
       router.push("/");
@@ -34,7 +34,7 @@ export default function LoginForm({ google }: { google: boolean }) {
   };
 
   return (
-    <Gate title="Sign in" sub="Welcome back to NFlightz.">
+    <Gate title="Sign in" sub="You don't need an account to search.">
       {error && <Notice tone="bad">{error}</Notice>}
       {google && <>
       <button type="button" className="bk quiet" onClick={() => signIn("google", { callbackUrl: "/" })}>

@@ -8,7 +8,7 @@ import { storedRoutes } from "@/lib/stored-flights";
 
 export const revalidate = 3600;
 
-const title = "All flight routes in Nigeria | NFlightz", description = "Every domestic route in Nigeria we have flights for, with the airlines that fly it and the lowest fare we've found.";
+const title = "All flight routes in Nigeria | NFlightz", description = "Domestic routes in Nigeria, who flies them, and the cheapest fare we've found on each.";
 export const metadata: Metadata = { title, description, alternates: { canonical: "/routes" }, openGraph: { title, description, url: "/routes" } };
 
 export default async function RoutesPage() {
@@ -18,7 +18,7 @@ export default async function RoutesPage() {
     .sort((a, b) => b.routes.length - a.routes.length || cityName(a.code).localeCompare(cityName(b.code)));
 
   return (
-    <Page title="Where you can fly in Nigeria" sub="Routes we have flights for, with the lowest one-way fare we've found on each.">
+    <Page title="Where you can fly in Nigeria" sub="Every route we have flights for, with the cheapest one-way fare we've found.">
       <FareKey fares={routes.flatMap((r) => r.lowest ?? [])} />
       {cities.map((c) => (
         <section key={c.code}>
@@ -30,7 +30,7 @@ export default async function RoutesPage() {
           </ul>
         </section>
       ))}
-      <p className="note">Going somewhere else? <Link className="textlink" href="/#search">Search any two cities</Link>. Airlines fly some routes we don&apos;t have stored.</p>
+      <p className="note">Can&apos;t see your route? <Link className="textlink" href="/#search">Search for it anyway</Link>. We don&apos;t keep every flight on file.</p>
     </Page>
   );
 }
