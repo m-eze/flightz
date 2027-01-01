@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:local": "node scripts/sync-local-from-neon.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",

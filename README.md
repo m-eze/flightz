@@ -59,6 +59,29 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000)
 
+### Local dev database (Postgres.app)
+`next dev` runs against a **local Postgres database** (`flightz` on `localhost:5433`, from Postgres.app) instead of the production Neon database — dev is fast and works offline. The override lives in `.env.development.local` (gitignored, and only loaded by `next dev`); production (`.env.local` / Vercel env) keeps Neon and is never affected.
+
+One-time setup:
+```bash
+# 1) start Postgres.app (menu bar), then create the database:
+/Applications/Postgres.app/Contents/Versions/13/bin/psql -h localhost -p 5433 -d postgres -U <you> -c "CREATE DATABASE flightz;"
+# 2) apply the schema to it:
+DATABASE_URL="postgresql://<you>@localhost:5433/flightz" npx prisma db push
+```
+
+Then start the dev server (`npm run dev`) and refresh the local data from live:
+```bash
+npm run sync:local              # copy current flight/airline/airport/route data from Neon
+npm run sync:local -- --dry-run # preview before/after counts without writing
+```
+The sync is **read-only against Neon** (over the HTTP driver, since outbound TCP 5432 to Neon is blocked here) and writes only to the local database. It replaces `Airline`, `Airport`, `Route`, `Flight` and `FlightStats` with Neon's data and preserves your local user, bookings and deals, so local logins and test bookings survive a sync.
+
+`npm run build` prerenders pages against the database, so for a local build keep Postgres.app running and point `DATABASE_URL` at the local database (the production build on Vercel uses Neon as usual).
+
+### Real-time option: Neon tunnel
+To develop against live data with no sync lag, `neon tunnel` (Neon CLI) forwards the production database to a local port — while it runs, point `DATABASE_URL` at that local endpoint. **Warning:** in that mode every write from your dev session hits the live database (bookings, admin edits), so treat it as read-only development; for anything that writes, use the local database above and sync it.
+
 ### Check your changes
 ```bash
 npm test
