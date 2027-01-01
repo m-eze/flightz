@@ -22,6 +22,7 @@ interface FlightDetail {
 }
 
 function SuccessView({ bookingRef, flight, pax }: { bookingRef: string; flight: FlightDetail; pax: number }) {
+  const router = useRouter();
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
       <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
@@ -48,10 +49,10 @@ function SuccessView({ bookingRef, flight, pax }: { bookingRef: string; flight: 
         </div>
 
         <div className="flex gap-3">
-          <button onClick={() => window.location.href = "/"} className="flex-1 bg-gray-100 hover:bg-gray-200 py-2.5 rounded-lg text-sm font-medium transition">
+          <button onClick={() => router.push("/")} className="flex-1 bg-gray-100 hover:bg-gray-200 py-2.5 rounded-lg text-sm font-medium transition">
             New Search
           </button>
-          <button onClick={() => window.location.href = "/dashboard"} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
+          <button onClick={() => router.push("/dashboard")} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-medium transition">
             My Bookings
           </button>
         </div>
