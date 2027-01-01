@@ -8,6 +8,7 @@ import { syncEnuguAir } from './enugu-air-importer.mjs';
 import { syncIbomAir } from './ibom-air-timetable.mjs';
 import { syncEnuguFares } from './real-fares.mjs';
 import { syncGoogleFlights } from './google-flights.mjs';
+import { syncAirlineSchedules } from './airline-schedules.mjs';
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +73,10 @@ const attempt = async (fn) => { try { return await fn(); } catch (e) { return { 
 const realFares = {
   enuguAir: await attempt(() => syncEnuguFares({ sql, dry: DRY })),
   google: await attempt(() => syncGoogleFlights({ sql, dry: DRY, today, enabled: process.env.GOOGLE_FLIGHTS_SYNC === 'on', apiKey: process.env.SERPAPI_KEY })),
+  // Airline-website schedules (United/Max Air/Rano/ValueJet): free, and the main way we cover
+  // corridors Google Flights and Enugu don't. A warning if it fails, never a hard failure — the
+  // timetables and Google fares above still run.
+  airlines: await attempt(() => syncAirlineSchedules({ sql, dry: DRY, today })),
 };
 
 // A step that failed outright makes the whole run a failure (exit 1). Enugu Air fare errors on

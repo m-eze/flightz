@@ -1,0 +1,39 @@
+# Daily route-health check: queries the LIVE NFlightz API for the top-10 domestic corridors ~1 week
+# out, logs the per-route counts (the trend shows in the run summary), and fails the run if a
+# corridor that is served returns 0. No secrets: it only calls the public live API.
+# Run by hand: Actions > Route health check > Run workflow.
+name: Route health check
+
+on:
+  schedule:
+    - cron: "30 6 * * *" # 07:30 in Lagos, after the 06:17 update
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: route-health # never two at once
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Route health check
+        shell: bash
+        run: |
+          set -o pipefail # keep the script's exit code through the pipe
+          node scripts/route-health-check.mjs | tee report.txt
+      - name: Show the report
+        if: always()
+        shell: bash
+        run: |
+          { echo '```'; cat report.txt 2>/dev/null || echo 'No report: the check stopped before it finished.'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
